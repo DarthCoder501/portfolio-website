@@ -11,7 +11,7 @@ export default defineConfig({
     // Give Vite the rendered document as its HTML entry so the production
     // stylesheet and module URLs go through the normal asset pipeline.
     resolveId(id) {
-      if (id === index) return index
+      if (id.replaceAll('\\', '/') === index) return index
     },
     load(id) {
       if (id === index) return renderDocument()

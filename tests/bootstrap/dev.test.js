@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
+import { resolve } from 'node:path'
 import test from 'node:test'
-import { createServer } from 'vite'
+import { createServer, normalizePath } from 'vite'
 
 test('P01-1+ dev serves both document addresses and preserves module requests', async () => {
   const server = await createServer({
@@ -23,7 +24,10 @@ test('P01-1+ dev serves both document addresses and preserves module requests', 
       assert.match(html, /<script[^>]+src="\/@vite\/client"/)
       assert.match(html, /<h1>Joshua Peguero<\/h1>/)
     }
-    // Other virtual modules must remain available to downstream Vite plugins.
+    // Resolve Windows backslash entry paths and leave other virtual modules alone.
+    const windowsEntry = resolve('index.html').replaceAll('/', '\\')
+    const resolved = await server.environments.client.pluginContainer.resolveId(windowsEntry)
+    assert.equal(resolved?.id, normalizePath(resolve('index.html')))
     const unresolved = await server.environments.client.pluginContainer.resolveId('virtual:unregistered')
     assert.equal(unresolved, null)
     const entry = await get('/src/entry.tsx')
