@@ -23,6 +23,9 @@ test('P01-1+ dev serves both document addresses and preserves module requests', 
       assert.match(html, /<script[^>]+src="\/@vite\/client"/)
       assert.match(html, /<h1>Joshua Peguero<\/h1>/)
     }
+    // Other virtual modules must remain available to downstream Vite plugins.
+    const unresolved = await server.environments.client.pluginContainer.resolveId('virtual:unregistered')
+    assert.equal(unresolved, null)
     const entry = await get('/src/entry.tsx')
     assert.equal(entry.status, 200)
     assert.match(entry.headers.get('content-type'), /javascript/)
