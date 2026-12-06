@@ -5,11 +5,9 @@ import { renderDocument } from './scripts/render'
 const index = normalizePath(resolve('index.html'))
 
 export default defineConfig({
-  base: './',
-  build: { rollupOptions: { input: index } },
+  base: '',
   plugins: [{
     name: 'portfolio-document',
-    enforce: 'pre',
     // Give Vite the rendered document as its HTML entry so the production
     // stylesheet and module URLs go through the normal asset pipeline.
     resolveId(id) {
@@ -20,9 +18,9 @@ export default defineConfig({
     },
     configureServer(server) {
       server.middlewares.use(async (request, response, next) => {
-        const path = request.url?.split('?')[0]
+        const path = String(request.url).split('?')[0]
         if (path !== '/' && path !== '/index.html') return next()
-        const html = await server.transformIndexHtml('/index.html', renderDocument())
+        const html = await server.transformIndexHtml(path, renderDocument())
         response.setHeader('Content-Type', 'text/html; charset=utf-8')
         response.end(html)
       })

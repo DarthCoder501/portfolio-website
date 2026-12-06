@@ -14,15 +14,16 @@ test('P01-1+ dev serves both document addresses and preserves module requests', 
     http.listen(0, '127.0.0.1')
     await once(http, 'listening')
     const origin = `http://127.0.0.1:${http.address().port}`
+    const get = path => fetch(origin + path, { signal: AbortSignal.timeout(3000) })
     for (const path of ['/', '/index.html', '/?from=profile', '/index.html?from=profile']) {
-      const response = await fetch(origin + path)
+      const response = await get(path)
       assert.equal(response.status, 200)
       assert.equal(response.headers.get('content-type'), 'text/html; charset=utf-8')
       const html = await response.text()
       assert.match(html, /<script[^>]+src="\/@vite\/client"/)
       assert.match(html, /<h1>Joshua Peguero<\/h1>/)
     }
-    const entry = await fetch(origin + '/src/entry.tsx')
+    const entry = await get('/src/entry.tsx')
     assert.equal(entry.status, 200)
     assert.match(entry.headers.get('content-type'), /javascript/)
     assert.match(await entry.text(), /base\.css/)

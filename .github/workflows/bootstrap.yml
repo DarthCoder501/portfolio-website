@@ -17,6 +17,11 @@ jobs:
           node-version: '24.14.0'
           cache: npm
       - run: npm install --global npm@11.9.0
+      - name: Record runner and toolchain
+        run: |
+          [Environment]::OSVersion.VersionString
+          node --version
+          npm --version
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
