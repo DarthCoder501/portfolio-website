@@ -1,0 +1,21 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color: #182d3a;
+  background: #faf8f3;
+  line-height: 1.6;
+}
+
+main {
+  max-inline-size: 60ch;
+  margin-inline: auto;
+  padding: clamp(1rem, 6vw, 4rem);
+}
+
+h1 {
+  line-height: 1.15;
+}
+
+a {
+  color: #175775;
+  text-underline-offset: 0.2em;
+}
