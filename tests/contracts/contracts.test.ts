@@ -47,9 +47,9 @@ test('P04-1+ validates public identity, roles, awards, Haki keys and repo-only p
   expect([awards[0].id, awards[0].date, 'date' in awards[1]]).toEqual(['fbla', 'June 2026', false])
   const projects = defineProjects([
     { id: 'the-one-rec', title: 'TheOneRec', summary: 'Anime recommendations over 11K titles', outcome: 'Ranked under 8 s', devilFruit: { name: 'Bekutoru Bekutoru no Mi', plainTech: 'BGE embeddings and vector search' }, haki: { observation: ['cross-encoder reranker'], conqueror: ['Gemini query filtering'], armament: ['Modal', 'FastAPI'] }, links: { repo: 'https://github.com/DarthCoder501/theOneRec', demo: 'https://the-one-rec-web.vercel.app', recording: '/demos/UPPER_lower-09.mp4' } },
-    { id: 'johnnycheck', title: 'JohnnyCheck', summary: 'Banner 9 Rate My Professors extension', outcome: 'Zero session cookie access', devilFruit: { name: 'Kakuchō Kakuchō no Mi', plainTech: 'browser extension' }, haki: { armament: ['Cloudflare Workers', 'Wrangler', 'Vitest', 'Playwright'], observation: ['KV', 'matching', 'caching'] }, links: { repo: 'https://github.com/DarthCoder501/JohnnyCheck' }, nonAffiliation: ' Unaffiliated with St. John’s, Rate My Professors, or Ellucian. ' },
+    { id: 'johnnycheck', title: 'JohnnyCheck', summary: 'Banner 9 Rate My Professors extension', outcome: 'Zero session cookie access', devilFruit: { name: 'Kakuchō Kakuchō no Mi', plainTech: 'browser extension' }, haki: { armament: ['Cloudflare Workers', 'Wrangler', 'Vitest', 'Playwright'], observation: ['KV', 'matching', 'caching'], conqueror: undefined }, links: { repo: 'https://github.com/DarthCoder501/JohnnyCheck' }, nonAffiliation: ' Unaffiliated with St. John’s, Rate My Professors, or Ellucian. ' },
   ])
-  expect([projects[0].links.demo, projects[0].links.recording, 'demo' in projects[1].links, 'recording' in projects[1].links, 'nonAffiliation' in projects[0], projects[1].nonAffiliation, optionalText(undefined, 'opt'), optionalSafeHref(undefined, 'opt')]).toEqual(['https://the-one-rec-web.vercel.app', '/demos/UPPER_lower-09.mp4', false, false, false, 'Unaffiliated with St. John’s, Rate My Professors, or Ellucian.', undefined, undefined])
+  expect([projects[0].links.demo, projects[0].links.recording, 'demo' in projects[1].links, 'recording' in projects[1].links, 'conqueror' in projects[1].haki, 'nonAffiliation' in projects[0], projects[1].nonAffiliation, optionalText(undefined, 'opt'), optionalSafeHref(undefined, 'opt')]).toEqual(['https://the-one-rec-web.vercel.app', '/demos/UPPER_lower-09.mp4', false, false, false, false, 'Unaffiliated with St. John’s, Rate My Professors, or Ellucian.', undefined, undefined])
 })
 
 test('P04-1- rejects duplicate IDs, coincident or non-finite coordinates, missing data and unsafe href schemes', () => {
@@ -69,42 +69,36 @@ test('P04-1- rejects duplicate IDs, coincident or non-finite coordinates, missin
     [() => defineRoute([stops[0], { ...stops[1], coordinates: stops[0].coordinates }, ...stops.slice(2)]), 'route[1].coordinates', 'coincident with previous route point'],
     [() => validateRouteCoordinates([{ x: 1, y: 2 }, { x: 3, y: 4 }, { x: 3, y: 4 }]), 'route[2].coordinates', 'coincident with previous route point'],
     [() => validateRouteCoordinates([{ x: Number.NaN, y: 2 }]), 'route[0].coordinates.x', 'coordinate must be finite'],
-    [() => validateChartPoint({ x: Number.NaN, y: 1 }, 'pt'), 'pt.x', 'coordinate must be finite'],
-    [() => validateChartPoint({ x: 1, y: Number.POSITIVE_INFINITY }, 'pt'), 'pt.y', 'coordinate must be finite'],
-    [() => bearingDegrees({ x: Number.NaN, y: 0 }, { x: 1, y: 1 }), 'coordinates.from.x', 'coordinate must be finite'],
-    [() => bearingDegrees({ x: 0, y: 0 }, { x: 1, y: Number.NaN }), 'coordinates.to.y', 'coordinate must be finite'],
+    [() => validateChartPoint({ x: Number.NaN, y: 1 }, 'pt'), 'pt.x', 'coordinate must be finite'], [() => validateChartPoint({ x: 1, y: Number.POSITIVE_INFINITY }, 'pt'), 'pt.y', 'coordinate must be finite'],
+    [() => bearingDegrees({ x: Number.NaN, y: 0 }, { x: 1, y: 1 }), 'coordinates.from.x', 'coordinate must be finite'], [() => bearingDegrees({ x: 0, y: 0 }, { x: 1, y: Number.NaN }), 'coordinates.to.y', 'coordinate must be finite'],
     [() => bearingDegrees({ x: 4, y: 4 }, { x: 4, y: 4 }), 'coordinates', 'adjacent points must not be coincident'],
     [() => requireText('', 'field'), 'field', 'required text'], [() => requireText(42 as unknown as string, 'field'), 'field', 'required text'], [() => optionalText(' ', 'opt'), 'opt', 'required text'],
-    [() => validateProject({ ...baseProj, devilFruit: { ...baseProj.devilFruit, name: '' } }), 'project.devilFruit.name', 'required text'],
-    [() => validateProject({ ...baseProj, devilFruit: { ...baseProj.devilFruit, plainTech: '' } }), 'project.devilFruit.plainTech', 'required text'],
-    [() => validateProject({ ...baseProj, links: { ...baseProj.links, demo: 'javascript:alert(1)' } }), 'project.links.demo', 'unsafe href scheme "javascript:"'],
-    [() => validateProject({ ...baseProj, links: { ...baseProj.links, recording: 'javascript:alert(1)' } }), 'project.links.recording', 'unsafe href scheme "javascript:"'],
+    [() => validateProject({ ...baseProj, devilFruit: { ...baseProj.devilFruit, name: '' } }), 'project.devilFruit.name', 'required text'], [() => validateProject({ ...baseProj, devilFruit: { ...baseProj.devilFruit, plainTech: '' } }), 'project.devilFruit.plainTech', 'required text'],
+    [() => validateProject({ ...baseProj, links: { ...baseProj.links, demo: 'javascript:alert(1)' } }), 'project.links.demo', 'unsafe href scheme "javascript:"'], [() => validateProject({ ...baseProj, links: { ...baseProj.links, recording: 'javascript:alert(1)' } }), 'project.links.recording', 'unsafe href scheme "javascript:"'],
     [() => validateProject({ ...baseProj, links: { repo: '/local/repo' } }), 'project.links.repo', 'external https URL required'],
-    [() => validateProject({ ...baseProj, haki: {} }), 'project.haki', 'at least one Haki category required'],
-    [() => validateProject({ ...baseProj, haki: { bogus: ['x'] } as never }), 'project.haki.bogus', 'unknown Haki category'],
-    [() => validateProject({ ...baseProj, haki: { armament: [] } }), 'project.haki.armament', 'at least one entry required'],
-    [() => validateProject({ ...baseProj, haki: { armament: [' '] } }), 'project.haki.armament[0]', 'required text'],
+    [() => validateProject({ ...baseProj, haki: {} }), 'project.haki', 'at least one Haki category required'], [() => validateProject({ ...baseProj, haki: { armament: undefined } }), 'project.haki', 'at least one Haki category required'],
+    [() => validateProject({ ...baseProj, haki: { bogus: undefined } as never }), 'project.haki.bogus', 'unknown Haki category'],
+    [() => validateProject({ ...baseProj, haki: { armament: [] } }), 'project.haki.armament', 'at least one entry required'], [() => validateProject({ ...baseProj, haki: { armament: [' '] } }), 'project.haki.armament[0]', 'required text'],
     [() => defineProjects([{ ...baseProj, links: { repo: 'javascript:alert(1)' } }]), 'projects[0].links.repo', 'unsafe href scheme "javascript:"'],
     [() => defineProjects([]), 'projects', 'at least one entry required'], [() => defineProjects(null as unknown as never[]), 'projects', 'at least one entry required'],
     [() => defineProjects([baseProj, baseProj]), 'projects[1].id', 'duplicate id "p1"'],
-    [() => defineRoles([{ ...baseRole, highlights: [] }]), 'roles[0].highlights', 'at least one entry required'],
-    [() => defineRoles([{ ...baseRole, bounty: '999M' as never }]), 'roles[0].bounty', 'unknown bounty rung "999M"'],
+    [() => defineRoles([{ ...baseRole, highlights: [] }]), 'roles[0].highlights', 'at least one entry required'], [() => defineRoles([{ ...baseRole, bounty: '999M' as never }]), 'roles[0].bounty', 'unknown bounty rung "999M"'],
     [() => defineIdentity({ ...PUBLIC_IDENTITY, targetRoles: 'bad' as unknown as string[] }), 'identity.targetRoles', 'at least one entry required'],
-    [() => defineIdentity({ ...PUBLIC_IDENTITY, links: { ...PUBLIC_IDENTITY.links, resume: 'javascript:alert(1)' } }), 'identity.links.resume', 'unsafe href scheme "javascript:"'],
-    [() => defineIdentity({ ...PUBLIC_IDENTITY, links: { ...PUBLIC_IDENTITY.links, resume: 'https://example.com/resume.pdf' } }), 'identity.links.resume', 'resume must be a root-relative .pdf path'],
+    [() => defineIdentity({ ...PUBLIC_IDENTITY, links: { ...PUBLIC_IDENTITY.links, resume: 'javascript:alert(1)' } }), 'identity.links.resume', 'unsafe href scheme "javascript:"'], [() => defineIdentity({ ...PUBLIC_IDENTITY, links: { ...PUBLIC_IDENTITY.links, resume: 'https://example.com/resume.pdf' } }), 'identity.links.resume', 'resume must be a root-relative .pdf path'],
     [() => defineIdentity({ ...PUBLIC_IDENTITY, links: { ...PUBLIC_IDENTITY.links, resume: '/resume.txt' } }), 'identity.links.resume', 'resume must be a root-relative .pdf path'],
-    [() => defineIdentity({ ...PUBLIC_IDENTITY, links: { ...PUBLIC_IDENTITY.links, github: '/local.pdf' } }), 'identity.links.github', 'external https URL required'],
-    [() => defineIdentity({ ...PUBLIC_IDENTITY, links: { ...PUBLIC_IDENTITY.links, linkedin: '/local.pdf' } }), 'identity.links.linkedin', 'external https URL required'],
+    [() => defineIdentity({ ...PUBLIC_IDENTITY, links: { ...PUBLIC_IDENTITY.links, github: '/local.pdf' } }), 'identity.links.github', 'external https URL required'], [() => defineIdentity({ ...PUBLIC_IDENTITY, links: { ...PUBLIC_IDENTITY.links, linkedin: '/local.pdf' } }), 'identity.links.linkedin', 'external https URL required'],
   ] as const) expectErr(fn, field, reason)
   for (const [badHref, reason] of [
     ['javascript:alert(1)', 'unsafe href scheme "javascript:"'], ['JAVASCRIPT:void(0)', 'unsafe href scheme "javascript:"'], ['data:text/html,hi', 'unsafe href scheme "data:"'],
     ['http://example.com', 'unsafe href scheme "http:"'], ['https://user@example.com', 'URL credentials not allowed'], ['https://:secret@example.com', 'URL credentials not allowed'],
     ['https://example.com/\u0020x', 'href contains whitespace or control characters'], ['\u0000https://example.com', 'href contains whitespace or control characters'],
-    ['https://example.com/\u007f', 'href contains whitespace or control characters'], ['not-a-valid-url', 'invalid URL'], ['', 'href required'], [null as unknown as string, 'href required'],
-    ['//evil.example/x', 'invalid root-relative asset path'], ['/public/joshua-peguero-resume.pdf', 'invalid root-relative asset path'], ['/assets/../secret.pdf', 'invalid root-relative asset path'],
-    ['/?bad', 'invalid root-relative asset path'], ['/bad?', 'invalid root-relative asset path'],
+    ['https://example.com/\u007f', 'href contains whitespace or control characters'], ['not-a-valid-url', 'invalid URL'], ['https:example.com', 'invalid URL'], ['https:/local/repo', 'invalid URL'],
+    ['https:///example.com', 'invalid URL'], ['https:\\example.com', 'invalid URL'], ['https://example.com\\path', 'invalid URL'], ['', 'href required'], [null as unknown as string, 'href required'],
+    ['/', 'invalid root-relative asset path'], ['/.', 'invalid root-relative asset path'], ['/demos/./a.mp4', 'invalid root-relative asset path'], ['/demos/', 'invalid root-relative asset path'],
+    ['/demos//a.mp4', 'invalid root-relative asset path'], ['//evil.example/x', 'invalid root-relative asset path'], ['/public', 'invalid root-relative asset path'],
+    ['/public/joshua-peguero-resume.pdf', 'invalid root-relative asset path'], ['/assets/../secret.pdf', 'invalid root-relative asset path'], ['/?bad', 'invalid root-relative asset path'], ['/bad?', 'invalid root-relative asset path'],
   ] as const) expectErr(() => validateSafeHref(badHref, 'projects[0].links.demo'), 'projects[0].links.demo', reason)
-  expect(validateSafeHref('https://example.com/\u0021', 'href')).toBe('https://example.com/!')
+  expect([validateSafeHref('https://example.com/\u0021', 'href'), validateSafeHref('HTTPS://example.com/ok', 'href')]).toEqual(['https://example.com/!', 'HTTPS://example.com/ok'])
   for (const key of ['id', 'title', 'summary', 'outcome', 'nonAffiliation'] as const) expectErr(() => validateProject({ ...baseProj, [key]: ' ' }), `project.${key}`, 'required text')
   for (const key of ['id', 'employer', 'role', 'dates', 'epithet'] as const) expectErr(() => defineRoles([{ ...baseRole, [key]: '' }]), `roles[0].${key}`, 'required text')
   for (const key of ['id', 'title', 'distinction', 'date'] as const) expectErr(() => defineAwards([{ ...baseAward, [key]: '' }]), `awards[0].${key}`, 'required text')

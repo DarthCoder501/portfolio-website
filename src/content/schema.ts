@@ -24,12 +24,13 @@ function hasControlOrSpace(value: string): boolean {
   return false
 }
 
-/** Allows `https:` URLs (no credentials) and root-relative `/…` asset paths (excluding `//`, `/public/`, `..`). */
+/** Allows `https:` URLs (no credentials) and root-relative `/…` asset paths (excluding `//`, `/public`, `.`, `..`). */
 export function validateSafeHref(value: string, field: string): string {
   if (typeof value !== 'string' || value.length === 0) throw new ContractValidationError(field, 'href required')
   if (hasControlOrSpace(value)) throw new ContractValidationError(field, 'href contains whitespace or control characters')
   if (value.startsWith('/')) {
-    if (value.startsWith('//') || value.startsWith('/public/') || value.includes('..') || !/^[A-Za-z0-9._/-]+$/.test(value)) {
+    const segments = value.slice(1).split('/')
+    if (segments[0] === 'public' || segments.some((part) => part === '.' || part === '..' || !/^[A-Za-z0-9._-]+$/.test(part))) {
       throw new ContractValidationError(field, 'invalid root-relative asset path')
     }
     return value
@@ -37,6 +38,7 @@ export function validateSafeHref(value: string, field: string): string {
   let parsed: URL
   try { parsed = new URL(value) } catch { throw new ContractValidationError(field, 'invalid URL') }
   if (parsed.protocol !== 'https:') throw new ContractValidationError(field, `unsafe href scheme "${parsed.protocol}"`)
+  if (!value.toLowerCase().startsWith('https://') || value[8] === '/' || value.includes('\\')) throw new ContractValidationError(field, 'invalid URL')
   if (parsed.username.length > 0 || parsed.password.length > 0) throw new ContractValidationError(field, 'URL credentials not allowed')
   return value
 }
@@ -119,13 +121,13 @@ export interface ProjectRecord {
   readonly devilFruit: Readonly<ProjectDevilFruit>; readonly haki: ProjectHakiMap; readonly links: Readonly<ProjectLinks>; readonly nonAffiliation?: string
 }
 export function validateProject(project: ProjectRecord, field = 'project'): Readonly<ProjectRecord> {
-  const keys = Object.keys(project.haki)
-  if (keys.length === 0) throw new ContractValidationError(`${field}.haki`, 'at least one Haki category required')
   const haki: Partial<Record<HakiCategoryKey, readonly string[]>> = {}
-  for (const key of keys) {
+  for (const key of Object.keys(project.haki)) {
     if (!isHakiCategoryKey(key)) throw new ContractValidationError(`${field}.haki.${key}`, 'unknown Haki category')
-    haki[key] = requireTextList(project.haki[key], `${field}.haki.${key}`)
+    const tools = project.haki[key]
+    if (tools !== undefined) haki[key] = requireTextList(tools, `${field}.haki.${key}`)
   }
+  if (Object.keys(haki).length === 0) throw new ContractValidationError(`${field}.haki`, 'at least one Haki category required')
   const repo = validateExternalHref(project.links.repo, `${field}.links.repo`)
   const demo = optionalSafeHref(project.links.demo, `${field}.links.demo`)
   const recording = optionalSafeHref(project.links.recording, `${field}.links.recording`)
