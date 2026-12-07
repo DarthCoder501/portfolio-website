@@ -12,26 +12,40 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tests/tooling",
     "lint": "eslint .",
-    "test": "node --test tests/bootstrap/*.test.js",
-    "test:browser": "playwright test --config tests/bootstrap/playwright.config.ts"
+    "test": "vitest run && node --test tests/bootstrap/*.test.js",
+    "test:unit": "vitest run",
+    "test:browser": "playwright test --config tests/bootstrap/playwright.config.ts",
+    "test:e2e": "playwright test",
+    "security": "node scripts/quality/run.js security",
+    "mutate:changed": "node scripts/quality/run.js mutate:changed",
+    "mutate:core": "node scripts/quality/run.js mutate:core"
   },
   "dependencies": {
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@eslint/js": "9.39.5",
     "@playwright/test": "1.58.2",
+    "@stryker-mutator/core": "10.1.1",
+    "@stryker-mutator/vitest-runner": "10.1.1",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/react": "16.3.3",
     "@types/node": "24.19.4",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
+    "axe-core": "4.14.1",
     "eslint": "9.39.5",
     "globals": "17.15.0",
+    "jsdom": "29.1.1",
     "sirv-cli": "3.0.1",
     "typescript": "5.9.3",
     "typescript-eslint": "8.74.0",
-    "vite": "7.3.8"
-  }
+    "vite": "7.3.8",
+    "vitest": "5.1.2"
+  },
+  "overrides": { "qs": "6.17.1", "@stryker-mutator/core": { "minimatch": "11.0.10" } }
 }
