@@ -1,6 +1,8 @@
-import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { release } from 'node:os'
 import { dirname, join, sep } from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
 import { flag } from './gates.js'
 
 export const lanes = () => ({
@@ -54,12 +56,21 @@ export function bootedIphone(listing, name) {
 }
 
 function readEntries(dir) {
-  const entries = []
-  for (const file of readdirSync(dir, { recursive: true }).filter(name => name.endsWith('.json') && dirname(name).split(sep).includes('evidence'))) {
-    try { entries.push({ file, data: JSON.parse(readFileSync(join(dir, file))) }) }
-    catch { entries.push({ file, error: 'unreadable evidence' }) }
-  }
-  return entries
+  const files = readdirSync(dir, { recursive: true }).filter(name => name.endsWith('.json') && dirname(name).split(sep).includes('evidence'))
+  return files.map(file => {
+    try {
+      const data = JSON.parse(readFileSync(join(dir, file)))
+      if (data.lane === 'simulator-safari') {
+        const artifacts = join(dir, dirname(file))
+        const listing = JSON.parse(readFileSync(join(artifacts, 'simulator-booted.txt')))
+        if (!isDeepStrictEqual(bootedIphone(listing, data.simulator.device), data.simulator)
+          || statSync(join(artifacts, 'simulator-safari.png')).size !== data.screenshot.bytes) {
+          throw new Error('Simulator artifacts do not match')
+        }
+      }
+      return { file, data }
+    } catch (error) { return { file, error: error.message } }
+  })
 }
 
 export function main(argv, say) {
@@ -75,17 +86,21 @@ export function main(argv, say) {
       return finish(verify(entries, wanted, sha))
     }
     if (cmd === 'simulator') {
-      const simulator = bootedIphone(JSON.parse(readFileSync(flag(rest, '--booted'))), flag(rest, '--device'))
+      const listing = flag(rest, '--booted'), screenshot = flag(rest, '--screenshot'), out = flag(rest, '--out')
+      const simulator = bootedIphone(JSON.parse(readFileSync(listing)), flag(rest, '--device'))
+      const checkout = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
       const record = {
-        schema: 1, lane: 'simulator-safari', sha, emulation: false, simulator, url: flag(rest, '--url'),
+        schema: 1, lane: 'simulator-safari', sha: checkout, emulation: false, simulator, url: flag(rest, '--url'),
         runner: { platform: process.platform, release: release() }, browser: { name: 'Safari', version: flag(rest, '--safari-version') },
-        screenshot: { path: flag(rest, '--screenshot'), bytes: statSync(flag(rest, '--screenshot')).size },
+        screenshot: { bytes: statSync(screenshot).size },
         inspection: { by: flag(rest, '--by'), observation: flag(rest, '--observation') },
       }
       const problems = laneProblems(record, sha)
       if (!problems.length) {
-        mkdirSync(flag(rest, '--out'), { recursive: true })
-        writeFileSync(join(flag(rest, '--out'), 'simulator-safari.json'), JSON.stringify(record, null, 2))
+        mkdirSync(out, { recursive: true })
+        copyFileSync(listing, join(out, 'simulator-booted.txt'))
+        copyFileSync(screenshot, join(out, 'simulator-safari.png'))
+        writeFileSync(join(out, 'simulator-safari.json'), JSON.stringify(record, null, 2))
       }
       return finish(problems)
     }

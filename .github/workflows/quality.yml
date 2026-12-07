@@ -9,7 +9,6 @@ permissions:
   contents: read
 
 env:
-  PLATFORM_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
   PLATFORM_EVIDENCE_DIR: reports/evidence
 
 jobs:
@@ -21,8 +20,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: linux, os: ubuntu-24.04, browsers: '--with-deps chromium webkit', projects: '--project=chromium --project=iphone' }
-          - { name: windows, os: windows-2025, browsers: chromium, projects: '--project=chromium' }
+          - { name: linux, os: ubuntu-24.04, browsers: '--with-deps chromium firefox webkit', projects: '' }
+          - { name: windows, os: windows-latest, browsers: chromium, projects: '--project=chromium' }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -47,7 +46,18 @@ jobs:
         run: npm run security
       - name: Mutate changed logic
         if: ${{ !cancelled() && matrix.name == 'linux' }}
-        run: npx --no-install stryker run --testFiles tests/tooling/platform-evidence.test.ts --mutate "scripts/quality/platform-*.js"
+        shell: bash
+        env:
+          MUTATION_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          paths=$(git diff --name-only --diff-filter=ACMR -z "$MUTATION_BASE"...HEAD | node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            import { isMutatedLogic } from "./scripts/quality/gates.js";
+            console.log(readFileSync(0, "utf8").split("\0").filter(isMutatedLogic).join(","));
+          ')
+          if [[ -z "$paths" ]]; then echo "N/A: no changed mutable logic"; exit 0; fi
+          npx --no-install stryker run --testFiles "tests/tooling/**/*.test.*" --mutate "$paths"
+          node --input-type=module -e 'import { countMutants, mutationExit } from "./scripts/quality/gates.js"; import report from "./reports/mutation/stryker.json" with { type: "json" }; const counts = countMutants(report); console.log(counts); process.exitCode = mutationExit(0, counts);'
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
@@ -77,4 +87,4 @@ jobs:
         if: needs.run.result != 'success'
         run: exit 1
       - name: Required PR evidence is present for this commit
-        run: node scripts/quality/platform-cli.js verify --require pr --dir collected --sha "$PLATFORM_SHA"
+        run: node scripts/quality/platform-cli.js verify --require pr --dir collected --sha "$(git rev-parse HEAD)"

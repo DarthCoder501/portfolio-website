@@ -7,7 +7,7 @@ import { test } from '@playwright/test'
 const dir = process.env.PLATFORM_EVIDENCE_DIR
 
 test('P03-1+ records the runner, browser and commit this project really ran on', async ({ page, browser, browserName }, info) => {
-  test.skip(!dir, 'PLATFORM_EVIDENCE_DIR is unset')
+  test.skip(!dir || !['chromium', 'iphone'].includes(info.project.name), 'No required evidence for this project')
   await page.goto('/')
   const seen = await page.evaluate(() => ({ userAgent: navigator.userAgent, width: innerWidth, ratio: devicePixelRatio }))
   const lane = `${process.platform === 'win32' ? 'windows' : process.platform}-${info.project.name}`
