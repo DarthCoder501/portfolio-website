@@ -12,18 +12,21 @@ export const lanes = () => ({
   'windows-chromium': { platform: 'win32', browser: 'chromium', agent: 'Windows NT', phone: false },
 })
 export const required = mode => ({ pr: Object.keys(lanes()), wave: [...Object.keys(lanes()), 'simulator-safari'] })[mode]
-// Load the PNG decoder only for wave evidence. The PR aggregator needs no npm install.
-function screenshotBytes(path) {
-  const png = readFileSync(path)
-  createRequire(import.meta.url)('playwright-core/lib/utilsBundle').PNG.sync.read(png)
-  return png.length
+export const simctl = {
+  listBooted: () => JSON.parse(execFileSync('xcrun', ['simctl', 'list', 'devices', 'booted', '--json'], { encoding: 'utf8' })),
 }
+const min = { width: 320, height: 480 }
 const filled = value => typeof value === 'string' && value.trim() !== ''
+function screenshotInfo(path) {
+  const png = readFileSync(path)
+  const { width, height } = createRequire(import.meta.url)('playwright-core/lib/utilsBundle').PNG.sync.read(png)
+  return { bytes: png.length, width, height }
+}
+const usable = shot => shot?.bytes > 0 && shot.width >= min.width && shot.height >= min.height
 
 export function laneProblems(data, sha) {
   const { lane, runner = {}, browser = {}, page = {}, simulator = {}, screenshot = {}, inspection = {} } = data
-  const spec = lanes()[lane]
-  const out = []
+  const spec = lanes()[lane], out = []
   const need = (ok, message) => { if (!ok) out.push(`${lane}: ${message}`) }
   need(/^[0-9a-f]{40}$/.test(sha) && data.sha === sha, 'evidence is not for the checked commit')
   need(filled(runner.release) && filled(browser.version), 'runner release or browser version missing')
@@ -31,7 +34,7 @@ export function laneProblems(data, sha) {
     need(runner.platform === 'darwin' && browser.name === 'Safari', 'not Safari on a macOS host')
     need(data.emulation === false && simulator.state === 'Booted' && filled(simulator.udid), 'no booted Simulator session')
     need(/^iOS \d+[.]\d+$/.test(simulator.runtime) && filled(simulator.device) && filled(data.url), 'device, runtime or URL missing')
-    need(screenshot.bytes > 0 && filled(inspection.by) && filled(inspection.observation), 'screenshot not inspected')
+    need(usable(screenshot) && filled(inspection.by) && filled(inspection.observation), 'screenshot not inspected')
   } else if (spec) {
     need(runner.platform === spec.platform, `ran on ${runner.platform}, expected ${spec.platform}`)
     need(browser.name === spec.browser, `browser is ${browser.name}, expected ${spec.browser}`)
@@ -56,15 +59,15 @@ export function bootedIphone(listing, name) {
 }
 
 function readEntries(dir) {
-  const files = readdirSync(dir, { recursive: true }).filter(name => name.endsWith('.json') && dirname(name).split(sep).includes('evidence'))
-  return files.map(file => {
+  return readdirSync(dir, { recursive: true }).filter(name => name.endsWith('.json') && dirname(name).split(sep).includes('evidence')).map(file => {
     try {
       const data = JSON.parse(readFileSync(join(dir, file)))
       if (data.lane === 'simulator-safari') {
         const artifacts = join(dir, dirname(file))
-        const listing = JSON.parse(readFileSync(join(artifacts, 'simulator-booted.txt')))
-        if (!isDeepStrictEqual(bootedIphone(listing, data.simulator.device), data.simulator)
-          || screenshotBytes(join(artifacts, 'simulator-safari.png')) !== data.screenshot.bytes) {
+        const listed = bootedIphone(JSON.parse(readFileSync(join(artifacts, 'simulator-booted.txt'))), data.simulator.device)
+        const shot = screenshotInfo(join(artifacts, 'simulator-safari.png'))
+        const live = process.platform === 'darwin' ? bootedIphone(simctl.listBooted(), data.simulator.device) : data.simulator
+        if (!usable(shot) || !isDeepStrictEqual(shot, data.screenshot) || !isDeepStrictEqual(listed, data.simulator) || !isDeepStrictEqual(live, data.simulator)) {
           throw new Error('Simulator artifacts do not match')
         }
       }
@@ -74,8 +77,7 @@ function readEntries(dir) {
 }
 
 export function main(argv, say) {
-  const [cmd, ...rest] = argv
-  const sha = flag(rest, '--sha')
+  const [cmd, ...rest] = argv, sha = flag(rest, '--sha')
   const finish = problems => { problems.forEach(line => say(`FAIL ${line}`)); return problems.length ? 1 : 0 }
   try {
     if (cmd === 'verify') {
@@ -86,20 +88,22 @@ export function main(argv, say) {
       return finish(verify(entries, wanted, sha))
     }
     if (cmd === 'simulator') {
-      const listing = flag(rest, '--booted'), screenshot = flag(rest, '--screenshot'), out = flag(rest, '--out')
-      const simulator = bootedIphone(JSON.parse(readFileSync(listing)), flag(rest, '--device'))
-      const checkout = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
+      const listingPath = flag(rest, '--booted'), device = flag(rest, '--device'), out = flag(rest, '--out'), shotPath = flag(rest, '--screenshot')
+      const live = bootedIphone(simctl.listBooted(), device)
+      const listed = bootedIphone(JSON.parse(readFileSync(listingPath)), device)
+      if (!live || !isDeepStrictEqual(live, listed)) return finish(['simulator-safari: booted listing is not live simctl output'])
+      const shot = screenshotInfo(shotPath)
       const record = {
-        schema: 1, lane: 'simulator-safari', sha: checkout, emulation: false, simulator, url: flag(rest, '--url'),
-        runner: { platform: process.platform, release: release() }, browser: { name: 'Safari', version: flag(rest, '--safari-version') },
-        screenshot: { bytes: screenshotBytes(screenshot) },
+        schema: 1, lane: 'simulator-safari', sha: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
+        emulation: false, simulator: live, url: flag(rest, '--url'), runner: { platform: process.platform, release: release() },
+        browser: { name: 'Safari', version: flag(rest, '--safari-version') }, screenshot: shot,
         inspection: { by: flag(rest, '--by'), observation: flag(rest, '--observation') },
       }
       const problems = laneProblems(record, sha)
       if (!problems.length) {
         mkdirSync(out, { recursive: true })
-        copyFileSync(listing, join(out, 'simulator-booted.txt'))
-        copyFileSync(screenshot, join(out, 'simulator-safari.png'))
+        copyFileSync(listingPath, join(out, 'simulator-booted.txt'))
+        copyFileSync(shotPath, join(out, 'simulator-safari.png'))
         writeFileSync(join(out, 'simulator-safari.json'), JSON.stringify(record, null, 2))
       }
       return finish(problems)
