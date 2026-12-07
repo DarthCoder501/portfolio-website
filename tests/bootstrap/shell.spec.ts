@@ -6,8 +6,7 @@ async function checkPortfolio(page: Page, browserName: string) {
   await expect(main.getByText(/TheOneRec, Rotation, and JohnnyCheck/)).toBeVisible()
   const projects = main.getByRole('link', { name: 'Explore my projects on GitHub' })
   await expect(projects).toHaveAttribute('href', 'https://github.com/DarthCoder501')
-  const tab = browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab'
-  await page.keyboard.press(tab)
+  await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab')
   await expect(projects).toBeFocused()
 }
 
