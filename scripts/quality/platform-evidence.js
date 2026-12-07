@@ -78,7 +78,7 @@ export function main(argv, say) {
       const simulator = bootedIphone(JSON.parse(readFileSync(flag(rest, '--booted'))), flag(rest, '--device'))
       const record = {
         schema: 1, lane: 'simulator-safari', sha, emulation: false, simulator, url: flag(rest, '--url'),
-        runner: { platform: process.platform, release: release() }, browser: { name: 'Safari', version: simulator?.runtime.slice(4) },
+        runner: { platform: process.platform, release: release() }, browser: { name: 'Safari', version: flag(rest, '--safari-version') },
         screenshot: { path: flag(rest, '--screenshot'), bytes: statSync(flag(rest, '--screenshot')).size },
         inspection: { by: flag(rest, '--by'), observation: flag(rest, '--observation') },
       }

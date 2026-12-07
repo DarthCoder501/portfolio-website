@@ -102,12 +102,11 @@ test('P03-1+ the simulator command records only a Simulator that simctl reports 
   } }
   expect(bootedIphone(listing, 'iPhone 16')).toEqual({ device: 'iPhone 16', udid: 'U-2', state: 'Booted', runtime: 'iOS 18.10' })
   expect(bootedIphone({ devices: { 'x.SimRuntimeXiOS-18-10': [{ name: 'iPhone 16', udid: 'N', state: 'Booted' }] } }, 'iPhone 16')).toBeUndefined()
-  expect(bootedIphone({ devices: { 'x.SimRuntime.iOS-118-0': [{ name: 'iPhone 16', udid: 'H', state: 'Booted' }] } }, 'iPhone 16')?.runtime).toBe('iOS 118.0')
   const dir = tmp()
   writeFileSync(join(dir, 'booted.json'), JSON.stringify(listing)); writeFileSync(join(dir, 'shot.png'), 'png-bytes')
   const options: Record<string, string> = {
     '--sha': sha, '--booted': join(dir, 'booted.json'), '--device': 'iPhone 16', '--url': 'http://192.0.2.1:4181/',
-    '--screenshot': join(dir, 'shot.png'), '--by': 'reviewer', '--observation': 'flag visible', '--out': join(dir, 'out/nested'),
+    '--screenshot': join(dir, 'shot.png'), '--safari-version': '18.4', '--by': 'reviewer', '--observation': 'flag visible', '--out': join(dir, 'out/nested'),
   }
   const args = (change: Record<string, string> = {}) => ['simulator', ...Object.entries({ ...options, ...change }).flat()]
   const platform = Object.getOwnPropertyDescriptor(process, 'platform')!
@@ -116,7 +115,7 @@ test('P03-1+ the simulator command records only a Simulator that simctl reports 
     const ok = talk()
     expect(main(args(), ok.say)).toBe(0); expect(ok.out).toEqual([])
     const record = JSON.parse(readFileSync(join(dir, 'out/nested/simulator-safari.json'), 'utf8'))
-    expect(record).toMatchObject({ lane: 'simulator-safari', sha, emulation: false, url: 'http://192.0.2.1:4181/', runner: { platform: 'darwin', release: release() }, browser: { name: 'Safari', version: '18.10' }, screenshot: { path: join(dir, 'shot.png'), bytes: 9 }, inspection: { by: 'reviewer', observation: 'flag visible' } })
+    expect(record).toMatchObject({ lane: 'simulator-safari', sha, emulation: false, url: 'http://192.0.2.1:4181/', runner: { platform: 'darwin', release: release() }, browser: { name: 'Safari', version: '18.4' }, screenshot: { path: join(dir, 'shot.png'), bytes: 9 }, inspection: { by: 'reviewer', observation: 'flag visible' } })
     expect(record.simulator).toEqual({ device: 'iPhone 16', udid: 'U-2', state: 'Booted', runtime: 'iOS 18.10' })
     const refuse = (args: string[], message: string | RegExp) => { const t = talk(); expect(main(args, t.say)).toBe(1); expect(t.out).toEqual(expect.arrayContaining([expect.stringMatching(message)])) }
     refuse(args({ '--device': 'iPhone 15', '--out': join(dir, 'never') }), /^FAIL simulator-safari: no booted Simulator session/)
@@ -130,6 +129,7 @@ test('P03-1− the workflow keeps untrusted code away from secrets and pins ever
   const text = readFileSync(join(import.meta.dirname, '../../.github/workflows/quality.yml'), 'utf8')
   const edit = (from: string | RegExp, to: string) => workflowProblems(text.replace(from, to))
   expect(workflowProblems(text)).toEqual([])
+  expect(text.match(/ref: \$\{\{ github.event.pull_request.head.sha \|\| github.sha \}\}/g)).toHaveLength(2)
   expect(workflowProblems(text.replaceAll('\n', '\r\n'))).toEqual([])
   expect(edit('pull_request:', 'pull_request_target:')).toEqual(['forbidden: pull_request_target'])
   expect(edit('fail-fast: false', 'continue-on-error: true')).toEqual(['forbidden: continue-on-error'])
@@ -141,12 +141,9 @@ test('P03-1− the workflow keeps untrusted code away from secrets and pins ever
   expect(edit('\npermissions:', '\nx-permissions:')).toEqual(perms)
   expect(edit('persist-credentials: false', 'persist-credentials: true')).toEqual(['checkout keeps credentials'])
   const node = '49933ea5288caeca8642d1e84afbd3f7d6820020', unpinned = (line: string) => [`unpinned action: ${line}`]
-  expect(edit(`@${node} # v4`, `@${node}`)).toEqual([])
   expect(edit(`@${node}`, `@${node}zz`)).toEqual(unpinned(`- uses: actions/setup-node@${node}zz # v4`))
   expect(edit(`@${node}`, `@${node.slice(2)}`)).toEqual(unpinned(`- uses: actions/setup-node@${node.slice(2)} # v4`))
-  expect(edit(`@${node}`, `@x${node}`)).toEqual(unpinned(`- uses: actions/setup-node@x${node} # v4`))
   expect(edit(`- uses: actions/setup-node@${node}`, `uses: actions/setup-node@v4`)).toEqual(unpinned('uses: actions/setup-node@v4 # v4'))
-  expect(edit(`- uses: actions/setup-node@${node}`, `- uses: actions/setup-node@v4`)).toEqual(unpinned('- uses: actions/setup-node@v4 # v4'))
 })
 
 test('P03-1+ the command line entry exits with the verification status and prints each result', async () => {

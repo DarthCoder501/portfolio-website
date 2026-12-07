@@ -11,7 +11,7 @@ test('P03-1+ records the runner, browser and commit this project really ran on',
   await page.goto('/')
   const seen = await page.evaluate(() => ({ userAgent: navigator.userAgent, width: innerWidth, ratio: devicePixelRatio }))
   const lane = `${process.platform === 'win32' ? 'windows' : process.platform}-${info.project.name}`
-  const sha = process.env.PLATFORM_SHA || execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
+  const sha = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
   const record = {
     schema: 1, lane, sha, runner: { platform: process.platform, arch: arch(), release: release() },
     browser: { name: browserName, version: browser.version(), userAgent: seen.userAgent },
