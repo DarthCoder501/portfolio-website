@@ -1,8 +1,11 @@
 import { defineConfig } from '@playwright/test'
+import bootstrap from './tests/bootstrap/playwright.config.ts'
 
 export default defineConfig({
-  testDir: 'tests/tooling',
-  testMatch: '**/*.spec.ts',
-  outputDir: 'test-results/playwright',
-  projects: [{ name: 'chromium', use: { browserName: 'chromium' } }],
+  testDir: '.',
+  testMatch: ['tests/tooling/**/*.spec.ts', 'tests/bootstrap/shell.spec.ts'],
+  testIgnore: '**/.stryker-tmp/**',
+  use: bootstrap.use,
+  webServer: bootstrap.webServer,
+  projects: (bootstrap.projects ?? []).filter(project => project.name === 'chromium'),
 })

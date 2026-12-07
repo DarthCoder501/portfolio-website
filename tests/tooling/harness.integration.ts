@@ -46,9 +46,9 @@ test('P02-1- a failing assertion, zero tests, a live mutant, and an invalid type
   expect(lived.status, show(lived)).not.toBe(0)
   expect(readFileSync(report, 'utf8')).toContain('"status":"Survived"')
   const tsc = join(root, 'node_modules/typescript/bin/tsc')
-  const typecheck = () => spawnSync(node, [tsc, '--noEmit', '--pretty', 'false'], { cwd: root, encoding: 'utf8' })
+  const typecheck = () => spawnSync(node, [tsc, '--noEmit', '--pretty', 'false', '-p', 'tests/tooling'], { cwd: root, encoding: 'utf8' })
   expect(typecheck().status, 'clean typecheck').toBe(0)
-  const invalid = join(root, 'scripts/quality/invalid.ts')
+  const invalid = join(root, 'tests/tooling/invalid.ts')
   writeFileSync(invalid, 'export const name: string = 42\n')
   try {
     const bad = typecheck()
@@ -67,18 +67,12 @@ test('P02-1- scanner marker and empty changed logic keep the wrapper honest', ()
   expect(clean.status, show(clean)).toBe(0)
   const repo = mkdtempSync(join(tmpdir(), 'p02-git-'))
   const git = (args: string[]) => {
-    const result = spawnSync('git', args, { cwd: repo, encoding: 'utf8' })
-    expect(result.status, result.stderr).toBe(0)
-    return result.stdout
+    const result = spawnSync('git', args, { cwd: repo, encoding: 'utf8' }); expect(result.status, result.stderr).toBe(0); return result.stdout
   }
-  git(['init'])
-  writeFileSync(join(repo, 'README.md'), 'a\n')
-  git(['add', 'README.md'])
-  git(['-c', 'user.email=p02@example.com', '-c', 'user.name=p02', 'commit', '-m', 'base'])
+  const commit = ['-c', 'user.email=p02@example.com', '-c', 'user.name=p02', 'commit', '-m', 'w']
+  git(['init']); writeFileSync(join(repo, 'README.md'), 'a\n'); git(['add', 'README.md']); git(commit)
   const base = git(['rev-parse', 'HEAD']).trim()
-  writeFileSync(join(repo, 'README.md'), 'b\n')
-  git(['add', 'README.md'])
-  git(['-c', 'user.email=p02@example.com', '-c', 'user.name=p02', 'commit', '-m', 'next'])
+  writeFileSync(join(repo, 'README.md'), 'b\n'); git(['add', 'README.md']); git(commit)
   const empty = run(['mutate:changed', '--base', base, '--cwd', repo])
   expect(empty.status, show(empty)).toBe(0)
   expect(empty.stdout).toBe('N/A\nREADME.md\n'); expect(run(['mutate:changed']).status).not.toBe(0)

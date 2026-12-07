@@ -62,7 +62,7 @@ async function ensureGitleaks() {
   const response = await fetch(`https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${asset}`)
   if (!response.ok) return note(`gitleaks download failed: ${response.status}`)
   const bytes = Buffer.from(await response.arrayBuffer())
-  if (createHash('sha256').update(bytes).digest('hex') !== expected) return note('gitleaks checksum mismatch')
+  if (!gates.checksumMatches(createHash('sha256').update(bytes).digest('hex'), expected)) return note('gitleaks checksum mismatch')
   const archive = join(dir, asset)
   writeFileSync(archive, bytes)
   const extracted = spawnSync('tar', [asset.endsWith('.zip') ? '-xf' : '-xzf', archive, '-C', dir], { encoding: 'utf8' })
@@ -108,10 +108,10 @@ function mutate(files) {
   if (result.stderr) process.stderr.write(result.stderr)
   let counts
   try { counts = gates.countMutants(JSON.parse(readFileSync(join(root, MUTATION_REPORT), 'utf8'))) }
-  catch (error) { note(String(error)); return gates.childStatus(result.status, result.signal) || 1 }
+  catch (error) { note(String(error)); return gates.missingReportExit(gates.childStatus(result.status, result.signal)) }
   const code = gates.childStatus(result.status, result.signal)
   process.stdout.write(`killed=${counts.killed} survived=${counts.survived} timeout=${counts.timeout} noCoverage=${counts.noCoverage} ignored=${counts.ignored} other=${counts.other} score=${gates.mutationScore(counts)}\n`)
-  return code !== 0 ? code : gates.mutationOk(counts) ? 0 : 1
+  return gates.mutationExit(code, counts)
 }
 async function main() {
   const argv = process.argv.slice(2)

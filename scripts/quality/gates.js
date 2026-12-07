@@ -1,5 +1,3 @@
-// shortcut: run.js only spawns processes, so Stryker skips it; move branches here if it grows }
-
 export function normalize(path) {
   return path.replaceAll('\\', '/').replace(/^\.\//, '')
 }
@@ -56,7 +54,14 @@ export function countMutants(report) {
   return counts
 }
 export function mutationOk(counts) {
-  return counts.killed > 0 && counts.survived === 0 && counts.timeout === 0 && counts.noCoverage === 0 && counts.other === 0
+  return counts.killed > 0 && counts.survived === 0 && counts.timeout === 0 && counts.noCoverage === 0 && counts.ignored === 0 && counts.other === 0
+}
+export function mutationExit(code, counts) {
+  return code !== 0 ? code : mutationOk(counts) ? 0 : 1
+}
+export function missingReportExit(code) { return code ? code : 1 }
+export function checksumMatches(actual, expected) {
+  return actual === expected && expected !== ''
 }
 export function mutationScore(counts) {
   const denom = counts.killed + counts.survived + counts.timeout + counts.noCoverage
