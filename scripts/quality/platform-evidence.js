@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process'
-import { copyFileSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { release } from 'node:os'
 import { dirname, join, sep } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
@@ -11,6 +12,12 @@ export const lanes = () => ({
   'windows-chromium': { platform: 'win32', browser: 'chromium', agent: 'Windows NT', phone: false },
 })
 export const required = mode => ({ pr: Object.keys(lanes()), wave: [...Object.keys(lanes()), 'simulator-safari'] })[mode]
+// Load the PNG decoder only for wave evidence. The PR aggregator needs no npm install.
+function screenshotBytes(path) {
+  const png = readFileSync(path)
+  createRequire(import.meta.url)('playwright-core/lib/utilsBundle').PNG.sync.read(png)
+  return png.length
+}
 const filled = value => typeof value === 'string' && value.trim() !== ''
 
 export function laneProblems(data, sha) {
@@ -35,15 +42,9 @@ export function laneProblems(data, sha) {
 }
 
 export function verify(entries, wanted, sha) {
-  const seen = new Set()
-  const out = []
-  for (const { file, data, error } of entries) {
-    if (error) { out.push(`${file}: ${error}`); continue }
-    seen.add(data.lane)
-    out.push(...laneProblems(data, sha))
-  }
-  for (const lane of wanted) if (!seen.has(lane)) out.push(`${lane}: required evidence missing`)
-  return out
+  const found = entries.map(({ data }) => data?.lane)
+  const problems = entries.flatMap(({ file, data, error }) => error ? [`${file}: ${error}`] : laneProblems(data, sha))
+  return problems.concat(wanted.filter(lane => !found.includes(lane)).map(lane => `${lane}: required evidence missing`))
 }
 
 export function bootedIphone(listing, name) {
@@ -52,7 +53,6 @@ export function bootedIphone(listing, name) {
     const found = version && devices.find(device => device.name === name && device.state === 'Booted')
     if (found) return { device: name, udid: found.udid, state: found.state, runtime: `iOS ${version[1]}.${version[2]}` }
   }
-  return undefined
 }
 
 function readEntries(dir) {
@@ -64,7 +64,7 @@ function readEntries(dir) {
         const artifacts = join(dir, dirname(file))
         const listing = JSON.parse(readFileSync(join(artifacts, 'simulator-booted.txt')))
         if (!isDeepStrictEqual(bootedIphone(listing, data.simulator.device), data.simulator)
-          || statSync(join(artifacts, 'simulator-safari.png')).size !== data.screenshot.bytes) {
+          || screenshotBytes(join(artifacts, 'simulator-safari.png')) !== data.screenshot.bytes) {
           throw new Error('Simulator artifacts do not match')
         }
       }
@@ -92,7 +92,7 @@ export function main(argv, say) {
       const record = {
         schema: 1, lane: 'simulator-safari', sha: checkout, emulation: false, simulator, url: flag(rest, '--url'),
         runner: { platform: process.platform, release: release() }, browser: { name: 'Safari', version: flag(rest, '--safari-version') },
-        screenshot: { bytes: statSync(screenshot).size },
+        screenshot: { bytes: screenshotBytes(screenshot) },
         inspection: { by: flag(rest, '--by'), observation: flag(rest, '--observation') },
       }
       const problems = laneProblems(record, sha)

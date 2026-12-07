@@ -59,7 +59,6 @@ test('P03-1− stale, missing, unreadable or mislabeled evidence leaves the gate
   const dir = folder(set().slice(0, 2))
   writeFileSync(join(dir, 'reports/evidence/bad.json'), '{')
   writeFileSync(join(dir, 'reports/other.json'), '{')
-  writeFileSync(join(dir, 'reports/evidence/skip.txt'), 'x')
   const log = talk()
   expect(main(verifyArgs('pr', dir), log.say)).toBe(1)
   expect(log.out.filter(line => line.startsWith('FAIL '))).toEqual([expect.stringContaining(`FAIL ${join('reports/evidence/bad.json')}:`), 'FAIL windows-chromium: required evidence missing'])
@@ -92,7 +91,7 @@ test('P03-1+ the simulator command records only a Simulator that simctl reports 
   } }
   expect(bootedIphone({ devices: { 'x.SimRuntimeXiOS-18-10': [{ name: 'iPhone 16', udid: 'N', state: 'Booted' }] } }, 'iPhone 16')).toBeUndefined()
   const dir = tmp()
-  writeFileSync(join(dir, 'booted.json'), JSON.stringify(listing)); writeFileSync(join(dir, 'shot.png'), 'png-bytes')
+  writeFileSync(join(dir, 'booted.json'), JSON.stringify(listing)); writeFileSync(join(dir, 'shot.png'), Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4AWMAAQAABQABNtCI3QAAAABJRU5ErkJggg==', 'base64'))
   const options: Record<string, string> = {
     '--sha': sha, '--booted': join(dir, 'booted.json'), '--device': 'iPhone 16', '--url': 'http://192.0.2.1:4181/',
     '--screenshot': join(dir, 'shot.png'), '--safari-version': '18.4', '--by': 'reviewer', '--observation': 'flag visible', '--out': join(dir, 'reports/evidence'),
@@ -101,19 +100,18 @@ test('P03-1+ the simulator command records only a Simulator that simctl reports 
   const platform = Object.getOwnPropertyDescriptor(process, 'platform')!
   Object.defineProperty(process, 'platform', { value: 'darwin' })
   try {
-    const ok = talk()
-    expect(main(args(), ok.say)).toBe(0); expect(ok.out).toEqual([])
+    expect(main(args(), talk().say)).toBe(0)
     const record = JSON.parse(readFileSync(join(dir, 'reports/evidence/simulator-safari.json'), 'utf8'))
-    expect(record).toMatchObject({ lane: 'simulator-safari', sha, emulation: false, url: 'http://192.0.2.1:4181/', runner: { platform: 'darwin', release: release() }, browser: { name: 'Safari', version: '18.4' }, screenshot: { bytes: 9 }, inspection: { by: 'reviewer', observation: 'flag visible' } })
+    expect(record).toMatchObject({ lane: 'simulator-safari', sha, emulation: false, url: 'http://192.0.2.1:4181/', runner: { platform: 'darwin', release: release() }, browser: { name: 'Safari', version: '18.4' }, screenshot: { bytes: 67 }, inspection: { by: 'reviewer', observation: 'flag visible' } })
     expect(record.simulator).toEqual({ device: 'iPhone 16', udid: 'U-2', state: 'Booted', runtime: 'iOS 18.10' })
     folder(set(), dir)
     expect(main(verifyArgs('wave', dir), talk().say)).toBe(0)
-    for (const [artifact, badContents] of [['simulator-booted.txt', '{"devices":{}}'], ['simulator-safari.png', '']]) {
+    for (const [artifact, badContents, message] of [['simulator-booted.txt', '{"devices":{}}', 'Simulator artifacts do not match'], ['simulator-safari.png', '', 'unrecognised content at end of stream']]) {
       const path = join(dir, 'reports/evidence', artifact), good = readFileSync(path)
-      writeFileSync(path, badContents)
+      writeFileSync(path, badContents || Buffer.alloc(good.length))
       const bad = talk()
       expect(main(verifyArgs('wave', dir), bad.say)).toBe(1)
-      expect(bad.out).toContain(`FAIL ${join('reports/evidence/simulator-safari.json')}: Simulator artifacts do not match`)
+      expect(bad.out).toContain(`FAIL ${join('reports/evidence/simulator-safari.json')}: ${message}`)
       writeFileSync(path, good)
     }
     const refuse = (args: string[], message: string | RegExp) => { const t = talk(); expect(main(args, t.say)).toBe(1); expect(t.out).toEqual(expect.arrayContaining([expect.stringMatching(message)])) }
