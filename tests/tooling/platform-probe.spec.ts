@@ -4,7 +4,6 @@ import { arch, release } from 'node:os'
 import { join } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
-
 test('P03-1+ verifies the built page and records runtime evidence', async ({ page, browser, browserName }, info) => {
   const dir = process.env.PLATFORM_EVIDENCE_DIR
   test.skip(!dir, 'PLATFORM_EVIDENCE_DIR is unset')
