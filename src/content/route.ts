@@ -53,10 +53,8 @@ export function createVoyageRoute(): readonly RouteStop[] {
     { id: 'contact', loreLabel: 'Raftel', sectionLabel: 'Contact', coordinates: chart.contact },
   ])
 }
-export const VOYAGE_ROUTE: readonly RouteStop[] = createVoyageRoute()
-
 export function getRouteStop(id: IslandId): RouteStop {
-  const stop = VOYAGE_ROUTE.find((entry) => entry.id === id)
+  const stop = createVoyageRoute().find((entry) => entry.id === id)
   if (stop === undefined) throw new ContractValidationError('route.id', `unknown island id "${String(id)}"`)
   return stop
 }

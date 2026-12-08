@@ -17,4 +17,3 @@ export function createPublicIdentity(): Readonly<PublicIdentity> {
     links: { resume: AUTHORITATIVE_RESUME_PATH, github: 'https://github.com/DarthCoder501', linkedin: 'https://www.linkedin.com/in/joshua-peguero/' },
   })
 }
-export const PUBLIC_IDENTITY: Readonly<PublicIdentity> = createPublicIdentity()

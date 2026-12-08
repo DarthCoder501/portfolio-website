@@ -7,8 +7,6 @@ export function createChartCoordinates() {
     experience: Object.freeze({ x: 52, y: 72 }), projects: Object.freeze({ x: 74, y: 42 }), contact: Object.freeze({ x: 92, y: 28 }),
   } as const)
 }
-export const CHART_COORDINATES = createChartCoordinates()
-
 export function validateChartPoint(point: ChartPoint, field: string): Readonly<ChartPoint> {
   if (!Number.isFinite(point.x)) throw new ContractValidationError(`${field}.x`, 'coordinate must be finite')
   if (!Number.isFinite(point.y)) throw new ContractValidationError(`${field}.y`, 'coordinate must be finite')

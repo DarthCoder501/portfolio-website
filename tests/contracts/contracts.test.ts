@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest'
-import { AUTHORITATIVE_RESUME_PATH, PUBLIC_IDENTITY, createPublicIdentity } from '../../src/content/identity'
-import { ISLAND_IDS, VOYAGE_ROUTE, createVoyageRoute, defineRoute, formatStopLabel, getIslandLink, getNextRouteStop, getNextStopBearing, getRouteStop, isIslandId, islandFragment, islandHeadingId, parseIslandFragment, type IslandId } from '../../src/content/route'
+import { AUTHORITATIVE_RESUME_PATH, createPublicIdentity } from '../../src/content/identity'
+import { ISLAND_IDS, createVoyageRoute, defineRoute, formatStopLabel, getIslandLink, getNextRouteStop, getNextStopBearing, getRouteStop, isIslandId, islandFragment, islandHeadingId, parseIslandFragment, type IslandId } from '../../src/content/route'
 import { BOUNTY_LADDER, ContractValidationError, HAKI_CATEGORY_KEYS, defineAwards, defineIdentity, defineProjects, defineRoles, isHakiCategoryKey, optionalSafeHref, optionalText, requireText, validateProject, validateSafeHref } from '../../src/content/schema'
-import { CHART_COORDINATES, arePointsCoincident, bearingDegrees, createChartCoordinates, validateChartPoint, validateRouteCoordinates } from '../../src/navigation/coordinates'
+import { arePointsCoincident, bearingDegrees, createChartCoordinates, validateChartPoint, validateRouteCoordinates } from '../../src/navigation/coordinates'
 
 function expectErr(fn: () => unknown, field: string, messagePart: string) {
   let caught: unknown
@@ -13,6 +13,8 @@ function expectErr(fn: () => unknown, field: string, messagePart: string) {
 }
 
 test('P04-1+ single-source route maps five ordered stops with distinct bearings and link helpers', () => {
+  const CHART_COORDINATES = createChartCoordinates()
+  const VOYAGE_ROUTE = createVoyageRoute()
   const expectedRoute = [
     { id: 'intro', index: 0, loreLabel: 'Departure', sectionLabel: 'Intro', label: 'Departure · Intro', fragment: '#intro', headingId: 'intro-heading', coordinates: { x: 12, y: 82 }, nextIslandId: 'about' },
     { id: 'about', index: 1, loreLabel: 'East Blue', sectionLabel: 'About', label: 'East Blue · About', fragment: '#about', headingId: 'about-heading', coordinates: { x: 30, y: 64 }, nextIslandId: 'experience' },
@@ -34,6 +36,7 @@ test('P04-1+ single-source route maps five ordered stops with distinct bearings 
 })
 
 test('P04-1+ validates public identity, roles, awards, Haki keys and repo-only projects', () => {
+  const PUBLIC_IDENTITY = createPublicIdentity()
   const expectedIdentity = {
     name: 'Joshua Peguero', pitch: 'I’m Joshua, a computer science student building machine learning systems and software people use.',
     pitchIsEditorialDraft: true, targetRoles: ['AI/ML Engineering', 'Software Engineering'],
@@ -53,6 +56,8 @@ test('P04-1+ validates public identity, roles, awards, Haki keys and repo-only p
 })
 
 test('P04-1- rejects duplicate IDs, coincident or non-finite coordinates, missing data and unsafe href schemes', () => {
+  const VOYAGE_ROUTE = createVoyageRoute()
+  const PUBLIC_IDENTITY = createPublicIdentity()
   expect([isIslandId('unknown'), parseIslandFragment('xintro'), parseIslandFragment('projects'), parseIslandFragment('#unknown'), parseIslandFragment('#'), parseIslandFragment('')]).toEqual([false, null, null, null, null, null])
   const stops = VOYAGE_ROUTE.map((s) => ({ id: s.id, loreLabel: s.loreLabel, sectionLabel: s.sectionLabel, coordinates: s.coordinates }))
   const baseProj = { id: 'p1', title: 'Proj', summary: 'Sum', outcome: 'Out', devilFruit: { name: 'Taipu Taipu no Mi', plainTech: 'TypeScript' }, haki: { armament: ['Vitest'] }, links: { repo: 'https://github.com/DarthCoder501/JohnnyCheck' } }
