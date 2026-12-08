@@ -89,12 +89,8 @@ describe('P05-1+ Static island composition and enhancement slots', () => {
 describe('P05-1− Adverse enhancement isolation and unknown module handling', () => {
   it('isolates rejected imports, mount throws, partial handles, and cancel/dispose throws while preserving the route', async () => {
     document.body.innerHTML = renderToStaticMarkup(<Shell />)
-    const okMount = vi.fn(() => ({
-      cancel: () => { throw new Error('cancel boom') },
-      dispose: () => { throw new Error('dispose boom') },
-    }))
-    const survivorDispose = vi.fn()
-    const cancelOnly = vi.fn()
+    const okMount = vi.fn(() => ({ cancel: () => { throw new Error('cancel boom') }, dispose: () => { throw new Error('dispose boom') } }))
+    const survivorDispose = vi.fn(); const cancelOnly = vi.fn()
     const registry: EnhancementRegistry = {
       nav: async () => ({ mount: okMount }),
       dialog: async () => { throw new Error('chunk failed') },
@@ -102,13 +98,8 @@ describe('P05-1− Adverse enhancement isolation and unknown module handling', (
       runtime: async () => ({ mount: () => ({ dispose: survivorDispose }) }),
       hat: async () => ({ mount: () => ({ cancel: cancelOnly }) }),
     }
-
-    const session = await mountEnhancements(document, registry, {
-      keys: ['nav', 'dialog', 'history', 'runtime', 'hat', 'project-flip', 'unknown-mod', 'nav', ''],
-    })
-    expect(session.mounted).toEqual(['project-flip', 'nav', 'runtime', 'hat'])
-    expect(session.failed).toEqual(['dialog', 'history'])
-    expect(session.ignored).toEqual(['unknown-mod'])
+    const session = await mountEnhancements(document, registry, { keys: ['nav', 'dialog', 'history', 'runtime', 'hat', 'project-flip', 'unknown-mod', 'nav', ''] })
+    expect([session.mounted, session.failed, session.ignored]).toEqual([['project-flip', 'nav', 'runtime', 'hat'], ['dialog', 'history'], ['unknown-mod']])
     expect(okMount).toHaveBeenCalledTimes(1)
     const route = createVoyageRoute()
     expect(document.querySelector('main')).not.toBeNull()
@@ -162,6 +153,10 @@ describe('P05-1− Adverse enhancement isolation and unknown module handling', (
     session.events.on('effect:cancel', ({ cause }) => events.push(`seen:${cause}`))
     expect(session.cancel('skip')).toBe(1)
     expect(session.dispose()).toBe(1)
+    const customEvents: string[] = []
+    const badBus = { on: () => () => {}, emit: () => { throw new Error('emit boom') }, clear: () => { throw new Error('clear boom') } }
+    const sCustom = await mountEnhancements(document, { nav: async () => ({ mount: () => ({ cancel: (c) => customEvents.push(c), dispose: () => customEvents.push('disposed') }) }) }, { keys: ['nav'], events: badBus })
+    expect([sCustom.cancel('skip'), sCustom.dispose(), customEvents]).toEqual([1, 2, ['skip', 'dispose', 'disposed']])
     expect(events).toEqual(['seen:skip', 'cancel:dialog:skip', 'cancel:nav:skip', 'seen:dispose', 'cancel:dialog:dispose', 'cancel:nav:dispose', 'dispose:dialog', 'dispose:nav'])
   })
 
