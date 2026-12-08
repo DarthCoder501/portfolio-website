@@ -25,3 +25,9 @@ Run `npm run build` and
 `npx playwright test --config tests/visual/theme.config.ts` to capture the
 day and night themes at desktop and iPhone widths and the fallback at 320px.
 Check the review images for clipping, legible glyphs and a clear focus outline.
+
+Run this focused command alongside the shared browser suite for the full
+regression. The shared Playwright configuration does not discover V01.
+The blocked-asset run compares each direct child’s position and dimensions
+after reload. The generic-font probe allows natural wrapping and checks
+for clipping and horizontal overflow.

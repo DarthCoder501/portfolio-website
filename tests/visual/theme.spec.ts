@@ -72,7 +72,10 @@ test('V01-1− remains readable with fallback fonts and no texture or stored ove
   await page.goto('/')
   await addSamples(page)
   const main = page.locator('main')
-  const width = (await main.boundingBox())?.width
+  const layout = () => main.locator(':scope > *').evaluateAll(elements =>
+    elements.map(element => element.getBoundingClientRect().toJSON()),
+  )
+  const originalLayout = await layout()
 
   await page.route('**/*', route => {
     const type = route.request().resourceType()
@@ -80,12 +83,13 @@ test('V01-1− remains readable with fallback fonts and no texture or stored ove
   })
   await page.evaluate(() => localStorage.setItem('theme', 'light'))
   await page.reload()
-  await page.addStyleTag({ content: ':root { --chart-display: serif; --chart-body: sans-serif; }' })
   await addSamples(page)
+  expect(await layout()).toEqual(originalLayout)
+
+  await page.addStyleTag({ content: ':root { --chart-display: serif; --chart-body: sans-serif; }' })
   await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab')
   await expectTheme(page, 'dark')
   await expectReadableSamples(page)
-  expect((await main.boundingBox())?.width).toBe(width)
   expect((await new AxeBuilder({ page }).withRules(['color-contrast']).analyze()).violations).toEqual([])
   expect(await page.evaluate(() => performance.getEntriesByType('resource')
     .filter(entry => /\.(woff2?|ttf|otf)(\?|$)/i.test(entry.name)))).toEqual([])
