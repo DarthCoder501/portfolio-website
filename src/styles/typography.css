@@ -1,0 +1,14 @@
+:root {
+  --chart-display: Georgia, 'Times New Roman', serif;
+  --chart-body: system-ui, sans-serif;
+  font-family: var(--chart-body);
+  line-height: 1.6;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--chart-display);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
