@@ -15,7 +15,7 @@ export interface VoyageEventMap {
 }
 export interface VoyageEventBus {
   on<K extends keyof VoyageEventMap>(type: K, listener: (detail: VoyageEventMap[K]) => void): () => void
-  emit<K extends keyof VoyageEventMap>(type: K, detail: VoyageEventMap[K]): void
+  emit<K extends keyof VoyageEventMap>(type: K, detail: VoyageEventMap[K]): number
   clear(): void
 }
 export interface EnhancementContext { readonly key: EnhancementKey; readonly root: ParentNode; readonly events: VoyageEventBus }
@@ -41,7 +41,14 @@ export function createVoyageEvents(): VoyageEventBus {
       return () => { set.delete(listener as (detail: never) => void) }
     },
     emit(type, detail) {
-      for (const listener of [...(listeners.get(type) ?? [])]) (listener as (payload: typeof detail) => void)(detail)
+      const set = listeners.get(type)
+      if (!set) return 0
+      let errors = 0
+      for (const listener of [...set]) {
+        if (listeners.get(type) !== set || !set.has(listener)) continue
+        try { (listener as (payload: typeof detail) => void)(detail) } catch { errors += 1 }
+      }
+      return errors
     },
     clear() { listeners.clear() },
   }
@@ -56,13 +63,8 @@ export function createDefaultEnhancements(): EnhancementRegistry {
 }
 
 export function collectRequestedKeys(root: ParentNode, explicitKeys?: readonly string[]) {
-  const raw: string[] = explicitKeys ? [...explicitKeys] : [...getDocumentEnhancementKeys()]
-  if (!explicitKeys) {
-    for (const el of root.querySelectorAll('[data-enhance]')) raw.push(...el.getAttribute('data-enhance')!.split(/\s/))
-  }
-  const known: EnhancementKey[] = []
-  const unknown: string[] = []
-  const seen = new Set<string>()
+  const raw = explicitKeys ? [...explicitKeys] : [...getDocumentEnhancementKeys(), ...[...root.querySelectorAll('[data-enhance]')].flatMap((el) => el.getAttribute('data-enhance')!.split(/\s/))]
+  const known: EnhancementKey[] = []; const unknown: string[] = []; const seen = new Set<string>()
   for (const token of raw) {
     if (!token || seen.has(token)) continue
     seen.add(token)
@@ -99,8 +101,7 @@ export async function mountEnhancements(
   let disposed = false
   const runCancel = (cause: CancelCause): number => {
     const disposing = disposed
-    let errors = 0
-    try { events.emit('effect:cancel', { cause }) } catch { errors += 1 }
+    let errors = events.emit('effect:cancel', { cause })
     for (const handle of [...handles].reverse()) {
       if (disposed !== disposing) break
       try { handle.cancel?.(cause) } catch { errors += 1 }

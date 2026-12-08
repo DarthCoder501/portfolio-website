@@ -33,43 +33,29 @@ describe('P05-1+ Static island composition and enhancement slots', () => {
 
   it('loads and mounts each known enhancement once and runs cancel then dispose in reverse order', async () => {
     document.body.innerHTML = renderToStaticMarkup(<Shell />)
-    const order: string[] = []
-    const loaderCalls = new Map<string, number>()
-    const mountCalls = new Map<string, number>()
-    const registry: EnhancementRegistry = Object.fromEntries(
-      ENHANCEMENT_KEYS.map((key) => [key, async () => {
-        loaderCalls.set(key, (loaderCalls.get(key) ?? 0) + 1)
-        return {
-          mount: ({ events }) => {
-            mountCalls.set(key, (mountCalls.get(key) ?? 0) + 1)
-            order.push(`mount:${key}`)
-            expect(typeof events.emit).toBe('function')
-            return { cancel: (c) => order.push(`cancel:${key}:${c}`), dispose: () => order.push(`dispose:${key}`) }
-          },
-        }
-      }]),
-    )
+    const order: string[] = []; const loaderCalls = new Map<string, number>(); const mountCalls = new Map<string, number>()
+    const registry: EnhancementRegistry = Object.fromEntries(ENHANCEMENT_KEYS.map((key) => [key, async () => {
+      loaderCalls.set(key, (loaderCalls.get(key) ?? 0) + 1)
+      return {
+        mount: ({ events }) => {
+          mountCalls.set(key, (mountCalls.get(key) ?? 0) + 1); order.push(`mount:${key}`)
+          expect(typeof events.emit).toBe('function')
+          return { cancel: (c) => order.push(`cancel:${key}:${c}`), dispose: () => order.push(`dispose:${key}`) }
+        },
+      }
+    }]))
     const session = await mountEnhancements(document, registry)
-    expect(session.mounted).toEqual([...ENHANCEMENT_KEYS])
-    expect(session.failed).toEqual([])
-    expect(session.ignored).toEqual([])
+    expect([session.mounted, session.failed, session.ignored]).toEqual([[...ENHANCEMENT_KEYS], [], []])
     for (const key of ENHANCEMENT_KEYS) { expect(loaderCalls.get(key)).toBe(1); expect(mountCalls.get(key)).toBe(1) }
     const cancelEvents: string[] = []
     session.events.on('effect:cancel', ({ cause }) => cancelEvents.push(cause))
-    expect(session.cancel('skip')).toBe(0)
-    expect(cancelEvents).toEqual(['skip'])
-    expect(session.dispose()).toBe(0)
-    expect(cancelEvents).toEqual(['skip', 'dispose'])
+    expect([session.cancel('skip'), [...cancelEvents]]).toEqual([0, ['skip']])
+    expect([session.dispose(), [...cancelEvents]]).toEqual([0, ['skip', 'dispose']])
     session.events.emit('effect:cancel', { cause: 'hidden' })
     session.events.on('effect:cancel', ({ cause }) => cancelEvents.push(cause))
-    expect(session.cancel('route')).toBe(0)
-    expect(session.dispose()).toBe(0)
-    expect(cancelEvents).toEqual(['skip', 'dispose'])
+    expect([session.cancel('route'), session.dispose(), cancelEvents]).toEqual([0, 0, ['skip', 'dispose']])
     const rev = [...ENHANCEMENT_KEYS].reverse()
-    expect(order).toEqual([
-      ...ENHANCEMENT_KEYS.map((k) => `mount:${k}`), ...rev.map((k) => `cancel:${k}:skip`),
-      ...rev.map((k) => `cancel:${k}:dispose`), ...rev.map((k) => `dispose:${k}`),
-    ])
+    expect(order).toEqual([...ENHANCEMENT_KEYS.map((k) => `mount:${k}`), ...rev.map((k) => `cancel:${k}:skip`), ...rev.map((k) => `cancel:${k}:dispose`), ...rev.map((k) => `dispose:${k}`)])
   })
 
   it('provides safe default loaders, browser entry boot, and typed event bus', async () => {
@@ -83,9 +69,11 @@ describe('P05-1+ Static island composition and enhancement slots', () => {
     expect(booted.dispose()).toBe(0)
 
     const bus = createVoyageEvents()
-    const seenA: string[] = []
-    const seenB: string[] = []
+    const seenA: string[] = []; const seenB: string[] = []
     const unsubA = bus.on('island:change', ({ islandId }) => seenA.push(islandId))
+    const unsubRef: { fn?: () => void } = {}
+    bus.on('island:change', () => unsubRef.fn?.())
+    unsubRef.fn = bus.on('island:change', ({ islandId }) => seenB.push(`late:${islandId}`))
     bus.on('island:change', ({ islandId }) => seenB.push(islandId))
     bus.emit('island:change', { islandId: 'projects' })
     unsubA()
@@ -93,7 +81,7 @@ describe('P05-1+ Static island composition and enhancement slots', () => {
     expect(seenA).toEqual(['projects'])
     expect(seenB).toEqual(['projects', 'contact'])
     bus.clear()
-    bus.emit('island:change', { islandId: 'intro' })
+    expect(bus.emit('island:change', { islandId: 'intro' })).toBe(0)
     expect(seenB).toEqual(['projects', 'contact'])
   })
 })
@@ -171,17 +159,29 @@ describe('P05-1− Adverse enhancement isolation and unknown module handling', (
     }
     const session = await mountEnhancements(document, registry, { keys: ['nav', 'dialog'] })
     session.events.on('effect:cancel', () => { throw new Error('listener boom') })
+    session.events.on('effect:cancel', ({ cause }) => events.push(`seen:${cause}`))
     expect(session.cancel('skip')).toBe(1)
     expect(session.dispose()).toBe(1)
-    expect(events).toEqual(['cancel:dialog:skip', 'cancel:nav:skip', 'cancel:dialog:dispose', 'cancel:nav:dispose', 'dispose:dialog', 'dispose:nav'])
+    expect(events).toEqual(['seen:skip', 'cancel:dialog:skip', 'cancel:nav:skip', 'seen:dispose', 'cancel:dialog:dispose', 'cancel:nav:dispose', 'dispose:dialog', 'dispose:nav'])
   })
 
   it.each(['route', 'dispose'] as const)('finishes teardown once when %s triggers disposal', async (cause) => {
     const calls: string[] = []
-    const handle = { cancel: (reason: string) => calls.push(reason), dispose: () => calls.push('disposed') }
-    const session = await mountEnhancements(document, { nav: async () => ({ mount: () => handle }) }, { keys: ['nav'] })
-    session.events.on('effect:cancel', () => { session.dispose() })
+    const session = await mountEnhancements(document, {
+      nav: async () => ({ mount: () => ({ cancel: (r) => calls.push(`nav:${r}`), dispose: () => calls.push('nav:disposed') }) }),
+      dialog: async () => ({ mount: () => ({ cancel: (r) => { calls.push(`dialog:${r}`); session.dispose() }, dispose: () => calls.push('dialog:disposed') }) }),
+    }, { keys: ['nav', 'dialog'] })
+    session.events.on('effect:cancel', ({ cause: c }) => calls.push(`event:${c}`))
     expect(cause === 'route' ? session.cancel(cause) : session.dispose()).toBe(0)
-    expect(calls).toEqual(['dispose', 'disposed'])
+    expect(calls).toEqual(cause === 'route'
+      ? ['event:route', 'dialog:route', 'event:dispose', 'dialog:dispose', 'nav:dispose', 'dialog:disposed', 'nav:disposed']
+      : ['event:dispose', 'dialog:dispose', 'nav:dispose', 'dialog:disposed', 'nav:disposed'])
+
+    const evCalls: string[] = []
+    const s2 = await mountEnhancements(document, { nav: async () => ({ mount: () => ({ cancel: (r) => evCalls.push(r), dispose: () => evCalls.push('disposed') }) }) }, { keys: ['nav'] })
+    s2.events.on('effect:cancel', () => { s2.dispose() })
+    s2.events.on('effect:cancel', ({ cause: c }) => evCalls.push(`event:${c}`))
+    expect(cause === 'route' ? s2.cancel(cause) : s2.dispose()).toBe(0)
+    expect(evCalls).toEqual(['event:dispose', 'dispose', 'disposed'])
   })
 })
