@@ -102,17 +102,17 @@ export async function mountEnhancements(
   )
 
   let disposed = false
-  const cancel = (cause: CancelCause): number => {
-    if (disposed) return 0
+  const runCancel = (cause: CancelCause): number => {
     let errors = 0
     try { events.emit('effect:cancel', { cause }) } catch { errors += 1 }
     for (const handle of [...handles].reverse()) { try { handle.cancel?.(cause) } catch { errors += 1 } }
     return errors
   }
+  const cancel = (cause: CancelCause): number => (disposed ? 0 : runCancel(cause))
   const dispose = (): number => {
     if (disposed) return 0
-    let errors = cancel('dispose')
     disposed = true
+    let errors = runCancel('dispose')
     for (const handle of [...handles].reverse()) { try { handle.dispose?.() } catch { errors += 1 } }
     events.clear()
     return errors

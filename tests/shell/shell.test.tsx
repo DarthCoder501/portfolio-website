@@ -175,4 +175,13 @@ describe('P05-1− Adverse enhancement isolation and unknown module handling', (
     expect(session.dispose()).toBe(1)
     expect(events).toEqual(['cancel:dialog:skip', 'cancel:nav:skip', 'cancel:dialog:dispose', 'cancel:nav:dispose', 'dispose:dialog', 'dispose:nav'])
   })
+
+  it('disposes each handle once when effect:cancel reenters dispose', async () => {
+    document.body.innerHTML = renderToStaticMarkup(<Shell />)
+    const calls: string[] = []
+    const session = await mountEnhancements(document, { nav: async () => ({ mount: () => ({ dispose: () => calls.push('dispose') }) }) }, { keys: ['nav'] })
+    session.events.on('effect:cancel', () => { session.dispose() })
+    expect(session.dispose()).toBe(0)
+    expect(calls).toEqual(['dispose'])
+  })
 })
