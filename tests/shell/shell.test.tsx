@@ -121,6 +121,14 @@ describe('P05-1− Adverse enhancement isolation and unknown module handling', (
     expect(seen).toEqual(['app', 'a'])
   })
 
+  it('calls each returned unsubscribe exactly once, including after dispose', async () => {
+    const bus = createVoyageEvents(); const on = bus.on; let offs = 0
+    bus.on = (t, l) => { const off = on(t, l); return () => { offs++; off() } }
+    const s = await mountEnhancements(document, { nav: async () => ({ mount: ({ events }) => { for (let i = 0; i < 3; i++) events.on('island:change', () => {})() } }) }, { keys: ['nav'], events: bus })
+    s.dispose()
+    expect(offs).toBe(3)
+  })
+
   it('ignores unknown keys in data-enhance and validates enhancement key guard', () => {
     document.body.innerHTML = ''
     expect([collectRequestedKeys(document).known, getDocumentEnhancementKeys()]).toEqual([['nav', 'dialog', 'history', 'runtime', 'hat'], ['nav', 'dialog', 'history', 'runtime', 'hat']])
