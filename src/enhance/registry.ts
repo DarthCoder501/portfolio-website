@@ -105,7 +105,7 @@ export async function mountEnhancements(
       let dead = false; const close = () => { dead = true; release() }; releases.push(close)
       const scopedEvents: VoyageEventBus = {
         // The wrapper gives each mount its own listener identity, so rollback never removes another module's callback.
-        on(type, listener) { if (dead) return () => {}; const off = events.on(type, (detail) => listener(detail)); unsubs.add(off); return () => { unsubs.delete(off); off() } },
+        on(type, listener) { if (dead) return () => {}; const off = events.on(type, (detail) => listener(detail)); unsubs.add(off); return () => { if (unsubs.delete(off)) off() } },
         emit: (type, detail) => (dead ? 0 : events.emit(type, detail)),
         clear: release,
       }
