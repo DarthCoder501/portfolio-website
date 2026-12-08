@@ -108,7 +108,7 @@ describe('P05-1− Adverse enhancement isolation and unknown module handling', (
   it('rolls back only the failing mount, survives a throwing unsubscribe, and disposes only its own listeners', async () => {
     const seen: string[] = []; const shared = () => { seen.push('shared') }; let late: VoyageEventBus
     const bus = createVoyageEvents(); const on = bus.on; let offs = 0
-    bus.on = (t, l) => { const off = on(t, l); return () => { if (!offs++) throw new Error('off boom'); off() } }
+    bus.on = (t, l) => { const off = on(t, l); return () => { if (offs++ === 1) throw new Error('off boom'); off() } }
     bus.on('island:change', () => { seen.push('app') })
     const s = await mountEnhancements(document, {
       nav: async () => ({ mount: ({ events }) => { events.on('island:change', shared); events.on('island:change', () => { seen.push('gone') })(); late = events } }),
