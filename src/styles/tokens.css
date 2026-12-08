@@ -1,0 +1,25 @@
+:root {
+  color-scheme: light;
+  --chart-parchment: #faf1da;
+  --chart-navy: #142d40;
+  --chart-straw: #f4d36b;
+  --chart-signal: #932c30;
+
+  --chart-surface: var(--chart-parchment);
+  --chart-ink: var(--chart-navy);
+  --chart-link: var(--chart-signal);
+  --chart-focus: var(--chart-navy);
+  --chart-navigation: var(--chart-straw);
+  --chart-navigation-ink: var(--chart-navy);
+  --chart-gutter: clamp(1rem, 6vw, 4rem);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --chart-surface: var(--chart-navy);
+    --chart-ink: var(--chart-parchment);
+    --chart-link: #ffaaa5;
+    --chart-focus: var(--chart-straw);
+  }
+}

@@ -8,7 +8,7 @@ test('P01-1+ the build emits readable HTML and local browser assets', async () =
   const html = await readFile('dist/index.html', 'utf8')
   assert.match(html, /^<!doctype html>/i)
   assert.match(html, /<html lang="en">/)
-  assert.match(html, /<h1>Joshua Peguero<\/h1>/)
+  assert.match(html, /<h1[^>]*>Joshua Peguero<\/h1>/)
   assert.match(html, /<main>[\s\S]*<a href="https:\/\/github.com\/DarthCoder501"/)
   assert.match(html, /<meta charSet="utf-8"/)
   assert.match(html, /name="viewport" content="width=device-width, initial-scale=1"/)

@@ -1,21 +1,23 @@
+@import './tokens.css';
+@import './typography.css';
+
 :root {
-  font-family: system-ui, sans-serif;
-  color: #182d3a;
-  background: #faf8f3;
-  line-height: 1.6;
+  color: var(--chart-ink);
+  background: var(--chart-surface);
 }
 
 main {
-  max-inline-size: 60ch;
+  max-inline-size: 40rem;
   margin-inline: auto;
-  padding: clamp(1rem, 6vw, 4rem);
-}
-
-h1 {
-  line-height: 1.15;
+  padding: var(--chart-gutter);
 }
 
 a {
-  color: #175775;
+  color: var(--chart-link);
   text-underline-offset: 0.2em;
+}
+
+:focus-visible {
+  outline: 2px solid var(--chart-focus);
+  outline-offset: 3px;
 }
