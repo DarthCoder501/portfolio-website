@@ -87,28 +87,25 @@ export async function mountEnhancements(
   const { known, unknown } = collectRequestedKeys(root, options.keys)
   const mounted: EnhancementKey[] = []
   const failed: EnhancementKey[] = []
-  const results = await Promise.allSettled(
+  const handles = new Set<EnhancementHandle>()
+  await Promise.allSettled(
     known.map(async (key) => {
       const loader = registry[key]
-      if (!loader) return undefined
-      const mod = await loader()
-      return mod.mount?.({ key, root, events }) ?? undefined
+      if (!loader) { mounted.push(key); return }
+      try {
+        const mod = await loader()
+        const handle = mod.mount?.({ key, root, events })
+        mounted.push(key)
+        if (handle) handles.add(handle)
+      } catch { failed.push(key) }
     }),
   )
-  const handles = results
-    .map((result, index) => {
-      const key = known[index]
-      if (result.status === 'fulfilled') { mounted.push(key); return result.value }
-      failed.push(key)
-      return undefined
-    })
-    .filter((handle): handle is EnhancementHandle => handle !== undefined)
 
   let disposed = false
   const cancel = (cause: CancelCause): number => {
     if (disposed) return 0
-    events.emit('effect:cancel', { cause })
     let errors = 0
+    try { events.emit('effect:cancel', { cause }) } catch { errors += 1 }
     for (const handle of [...handles].reverse()) { try { handle.cancel?.(cause) } catch { errors += 1 } }
     return errors
   }

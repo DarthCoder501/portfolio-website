@@ -4,103 +4,83 @@ import { describe, expect, it, vi } from 'vitest'
 import { Shell } from '../../src/Shell'
 import { createVoyageRoute } from '../../src/content/route'
 import {
-  ENHANCEMENT_KEYS,
-  collectRequestedKeys,
-  createDefaultEnhancements,
-  createVoyageEvents,
-  getDocumentEnhancementKeys,
-  isEnhancementKey,
-  mountEnhancements,
-  type EnhancementRegistry,
+  ENHANCEMENT_KEYS, collectRequestedKeys, createDefaultEnhancements, createVoyageEvents,
+  getDocumentEnhancementKeys, isEnhancementKey, mountEnhancements, type EnhancementRegistry,
 } from '../../src/enhance/registry'
 
 describe('P05-1+ Static island composition and enhancement slots', () => {
   it('renders five ordered sections, one h1, skip link, ordinary anchors, and empty art slots with scripting off', () => {
     document.body.innerHTML = renderToStaticMarkup(<Shell />)
-
     const route = createVoyageRoute()
     const skip = document.querySelector('a')
     expect(skip?.getAttribute('href')).toBe(route[1].fragment)
     expect(skip?.textContent).toBe(`Skip to ${route[1].label}`)
 
     const navLinks = [...document.querySelectorAll('nav[aria-label="Voyage route"] a')]
-    expect(navLinks.map((a) => [a.getAttribute('href'), a.textContent])).toEqual(
-      route.map((stop) => [stop.fragment, stop.label]),
-    )
+    expect(navLinks.map((a) => [a.getAttribute('href'), a.textContent])).toEqual(route.map((s) => [s.fragment, s.label]))
 
     const sections = [...document.querySelectorAll('main > section')]
-    expect(sections.map((s) => s.id)).toEqual(route.map((stop) => stop.id))
-    expect(sections.map((s) => s.getAttribute('aria-labelledby'))).toEqual(route.map((stop) => stop.headingId))
+    expect(sections.map((s) => s.id)).toEqual(route.map((s) => s.id))
+    expect(sections.map((s) => s.getAttribute('aria-labelledby'))).toEqual(route.map((s) => s.headingId))
     expect(document.querySelectorAll('h1')).toHaveLength(1)
     expect(document.querySelectorAll('h2')).toHaveLength(4)
-    expect(sections.map((s) => s.querySelector('h1, h2')?.id)).toEqual(route.map((stop) => stop.headingId))
+    expect(sections.map((s) => s.querySelector('h1, h2')?.id)).toEqual(route.map((s) => s.headingId))
 
     expect(document.querySelector('[data-art-slot="voyage"]')?.textContent).toBe('')
     expect(document.querySelector('[data-art-slot="poster"]')?.textContent).toBe('')
     expect(document.querySelectorAll('[data-art-slot="island"]')).toHaveLength(5)
   })
 
-  it('mounts each known enhancement once and runs cancel then dispose in reverse order', async () => {
+  it('loads and mounts each known enhancement once and runs cancel then dispose in reverse order', async () => {
     document.body.innerHTML = renderToStaticMarkup(<Shell />)
     const order: string[] = []
+    const loaderCalls = new Map<string, number>()
     const mountCalls = new Map<string, number>()
-
     const registry: EnhancementRegistry = Object.fromEntries(
-      ENHANCEMENT_KEYS.map((key) => [
-        key,
-        async () => ({
+      ENHANCEMENT_KEYS.map((key) => [key, async () => {
+        loaderCalls.set(key, (loaderCalls.get(key) ?? 0) + 1)
+        return {
           mount: ({ events }) => {
             mountCalls.set(key, (mountCalls.get(key) ?? 0) + 1)
             order.push(`mount:${key}`)
             expect(typeof events.emit).toBe('function')
-            return {
-              cancel: (cause) => order.push(`cancel:${key}:${cause}`),
-              dispose: () => order.push(`dispose:${key}`),
-            }
+            return { cancel: (c) => order.push(`cancel:${key}:${c}`), dispose: () => order.push(`dispose:${key}`) }
           },
-        }),
-      ]),
+        }
+      }]),
     )
-
     const session = await mountEnhancements(document, registry)
     expect(session.mounted).toEqual([...ENHANCEMENT_KEYS])
     expect(session.failed).toEqual([])
     expect(session.ignored).toEqual([])
-    for (const key of ENHANCEMENT_KEYS) expect(mountCalls.get(key)).toBe(1)
-
+    for (const key of ENHANCEMENT_KEYS) { expect(loaderCalls.get(key)).toBe(1); expect(mountCalls.get(key)).toBe(1) }
     const cancelEvents: string[] = []
     session.events.on('effect:cancel', ({ cause }) => cancelEvents.push(cause))
     expect(session.cancel('skip')).toBe(0)
     expect(cancelEvents).toEqual(['skip'])
-
     expect(session.dispose()).toBe(0)
     expect(cancelEvents).toEqual(['skip', 'dispose'])
     session.events.emit('effect:cancel', { cause: 'hidden' })
-    expect(cancelEvents).toEqual(['skip', 'dispose'])
     session.events.on('effect:cancel', ({ cause }) => cancelEvents.push(cause))
     expect(session.cancel('route')).toBe(0)
     expect(session.dispose()).toBe(0)
     expect(cancelEvents).toEqual(['skip', 'dispose'])
-
-    const reversed = [...ENHANCEMENT_KEYS].reverse()
+    const rev = [...ENHANCEMENT_KEYS].reverse()
     expect(order).toEqual([
-      ...ENHANCEMENT_KEYS.map((k) => `mount:${k}`),
-      ...reversed.map((k) => `cancel:${k}:skip`),
-      ...reversed.map((k) => `cancel:${k}:dispose`),
-      ...reversed.map((k) => `dispose:${k}`),
+      ...ENHANCEMENT_KEYS.map((k) => `mount:${k}`), ...rev.map((k) => `cancel:${k}:skip`),
+      ...rev.map((k) => `cancel:${k}:dispose`), ...rev.map((k) => `dispose:${k}`),
     ])
   })
 
   it('provides safe default loaders, browser entry boot, and typed event bus', async () => {
     document.body.innerHTML = renderToStaticMarkup(<Shell />)
-    const defaults = createDefaultEnhancements()
-    expect(Object.keys(defaults)).toEqual([...ENHANCEMENT_KEYS])
+    expect(Object.keys(createDefaultEnhancements())).toEqual([...ENHANCEMENT_KEYS])
 
     const { sessionPromise } = await import('../../src/entry')
     const booted = await sessionPromise
     expect(booted.mounted).toEqual([...ENHANCEMENT_KEYS])
     expect(booted.failed).toEqual([])
-    booted.dispose()
+    expect(booted.dispose()).toBe(0)
 
     const bus = createVoyageEvents()
     const seenA: string[] = []
@@ -119,7 +99,7 @@ describe('P05-1+ Static island composition and enhancement slots', () => {
 })
 
 describe('P05-1− Adverse enhancement isolation and unknown module handling', () => {
-  it('isolates rejected imports, mount throws, partial handles, and cancel/dispose throws', async () => {
+  it('isolates rejected imports, mount throws, partial handles, and cancel/dispose throws while preserving the route', async () => {
     document.body.innerHTML = renderToStaticMarkup(<Shell />)
     const okMount = vi.fn(() => ({
       cancel: () => { throw new Error('cancel boom') },
@@ -138,12 +118,15 @@ describe('P05-1− Adverse enhancement isolation and unknown module handling', (
     const session = await mountEnhancements(document, registry, {
       keys: ['nav', 'dialog', 'history', 'runtime', 'hat', 'project-flip', 'unknown-mod', 'nav', ''],
     })
-
-    expect(session.mounted).toEqual(['nav', 'runtime', 'hat', 'project-flip'])
+    expect(session.mounted).toEqual(['project-flip', 'nav', 'runtime', 'hat'])
     expect(session.failed).toEqual(['dialog', 'history'])
     expect(session.ignored).toEqual(['unknown-mod'])
     expect(okMount).toHaveBeenCalledTimes(1)
-
+    const route = createVoyageRoute()
+    expect(document.querySelector('main')).not.toBeNull()
+    expect([...document.querySelectorAll('main > section')].map((s) => s.id)).toEqual(route.map((s) => s.id))
+    expect([...document.querySelectorAll('nav[aria-label="Voyage route"] a')].map((a) => a.getAttribute('href'))).toEqual(route.map((s) => s.fragment))
+    expect(document.querySelector('a[data-slot="skip-link"]')?.getAttribute('href')).toBe(route[1].fragment)
     expect(session.cancel('hidden')).toBe(1)
     expect(cancelOnly).toHaveBeenCalledWith('hidden')
     expect(session.dispose()).toBe(2)
@@ -161,5 +144,35 @@ describe('P05-1− Adverse enhancement isolation and unknown module handling', (
     expect(collected.unknown).toEqual(['unknown-x'])
     expect(isEnhancementKey('project-cylinder')).toBe(true)
     expect(isEnhancementKey('hijack')).toBe(false)
+  })
+
+  it('runs cancel and dispose in exact reverse mount order when loaders resolve out of request order', async () => {
+    document.body.innerHTML = renderToStaticMarkup(<Shell />)
+    const order: string[] = []
+    let releaseNav!: () => void
+    const navGate = new Promise<void>((resolve) => { releaseNav = resolve })
+    const registry: EnhancementRegistry = {
+      nav: async () => { await navGate; return { mount: () => { order.push('mount:nav'); return { cancel: (c) => order.push(`cancel:nav:${c}`), dispose: () => order.push('dispose:nav') } } } },
+      dialog: async () => ({ mount: () => { order.push('mount:dialog'); releaseNav(); return { cancel: (c) => order.push(`cancel:dialog:${c}`), dispose: () => order.push('dispose:dialog') } } }),
+    }
+    const session = await mountEnhancements(document, registry, { keys: ['nav', 'dialog'] })
+    expect(session.mounted).toEqual(['dialog', 'nav'])
+    expect(session.cancel('route')).toBe(0)
+    expect(session.dispose()).toBe(0)
+    expect(order).toEqual(['mount:dialog', 'mount:nav', 'cancel:nav:route', 'cancel:dialog:route', 'cancel:nav:dispose', 'cancel:dialog:dispose', 'dispose:nav', 'dispose:dialog'])
+  })
+
+  it('contains throwing effect:cancel listeners and finishes cancelling and disposing all handles', async () => {
+    document.body.innerHTML = renderToStaticMarkup(<Shell />)
+    const events: string[] = []
+    const registry: EnhancementRegistry = {
+      nav: async () => ({ mount: () => ({ cancel: (c) => events.push(`cancel:nav:${c}`), dispose: () => events.push('dispose:nav') }) }),
+      dialog: async () => ({ mount: () => ({ cancel: (c) => events.push(`cancel:dialog:${c}`), dispose: () => events.push('dispose:dialog') }) }),
+    }
+    const session = await mountEnhancements(document, registry, { keys: ['nav', 'dialog'] })
+    session.events.on('effect:cancel', () => { throw new Error('listener boom') })
+    expect(session.cancel('skip')).toBe(1)
+    expect(session.dispose()).toBe(1)
+    expect(events).toEqual(['cancel:dialog:skip', 'cancel:nav:skip', 'cancel:dialog:dispose', 'cancel:nav:dispose', 'dispose:dialog', 'dispose:nav'])
   })
 })

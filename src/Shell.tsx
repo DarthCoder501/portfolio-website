@@ -17,15 +17,11 @@ export function Shell() {
       <header>
         <nav aria-label="Voyage route">
           <ul>
-            {route.map((stop) => (
-              <li key={stop.id}>
-                <a href={stop.fragment}>{stop.label}</a>
-              </li>
-            ))}
+            {route.map((stop) => <li key={stop.id}><a href={stop.fragment}>{stop.label}</a></li>)}
           </ul>
         </nav>
       </header>
-      <main data-enhance="hat">
+      <main>
         <Departure stop={intro} identity={identity} />
         <EastBlue stop={about} />
         <BountyBoard stop={experience} />
