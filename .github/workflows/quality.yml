@@ -58,6 +58,7 @@ jobs:
           if [[ -z "$paths" ]]; then echo "N/A: no changed mutable logic"; exit 0; fi
           files="tests/tooling/**/*.test.*"
           if [ -d tests/contracts ]; then files="$files,tests/contracts/**/*.test.ts"; fi
+          if [ -d tests/shell ]; then files="$files,tests/shell/**/*.test.*"; fi
           npx --no-install stryker run --testFiles "$files" --mutate "$paths"
           node --input-type=module -e 'import { countMutants, mutationExit } from "./scripts/quality/gates.js"; import report from "./reports/mutation/stryker.json" with { type: "json" }; const counts = countMutants(report); console.log(counts); process.exitCode = mutationExit(0, counts);'
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

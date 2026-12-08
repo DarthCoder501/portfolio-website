@@ -22,7 +22,7 @@ test('P01-1+ dev serves both document addresses and preserves module requests', 
       assert.equal(response.headers.get('content-type'), 'text/html; charset=utf-8')
       const html = await response.text()
       assert.match(html, /<script[^>]+src="\/@vite\/client"/)
-      assert.match(html, /<h1>Joshua Peguero<\/h1>/)
+      assert.match(html, /<h1[^>]*>Joshua Peguero<\/h1>/)
     }
     // Resolve Windows backslash entry paths and leave other virtual modules alone.
     const windowsEntry = resolve('index.html').replaceAll('/', '\\')
