@@ -100,11 +100,13 @@ export async function mountEnhancements(
     known.map(async (key) => {
       const loader = registry[key]
       if (!loader) return
-      const unsubs: Array<() => void> = []
+      const unsubs = new Set<() => void>()
+      const release = () => { for (const off of [...unsubs]) { unsubs.delete(off); try { off() } catch { /* keep releasing */ } } }
       const scopedEvents: VoyageEventBus = {
-        on(type, listener) { const unsub = events.on(type, listener); unsubs.push(unsub); return unsub },
+        // The wrapper gives each mount its own listener identity, so rollback never removes another module's callback.
+        on(type, listener) { const off = events.on(type, (detail) => listener(detail)); unsubs.add(off); return () => { unsubs.delete(off); off() } },
         emit: (type, detail) => events.emit(type, detail),
-        clear: () => events.clear(),
+        clear: release,
       }
       try {
         const mod = await loader()
@@ -112,8 +114,8 @@ export async function mountEnhancements(
         mounted.push(key)
         if (handle) handles.add(handle)
       } catch {
-        for (const unsub of unsubs) unsub()
         failed.push(key)
+        release()
       }
     }),
   )

@@ -105,6 +105,18 @@ describe('P05-1− Adverse enhancement isolation and unknown module handling', (
     expect(cancelOnly).toHaveBeenCalledWith('hidden')
   })
 
+  it('rolls back only the failing mount and survives a throwing unsubscribe', async () => {
+    const seen: string[] = []; const shared = () => { seen.push('shared') }
+    const bus = createVoyageEvents(); const on = bus.on
+    bus.on = (t, l) => { const off = on(t, l); return () => { off(); throw new Error('off boom') } }
+    const s = await mountEnhancements(document, {
+      nav: async () => ({ mount: ({ events }) => { events.on('island:change', shared) } }),
+      dialog: async () => ({ mount: ({ events }) => { events.on('island:change', shared); events.on('island:change', shared); events.clear(); throw new Error('x') } }),
+    }, { keys: ['nav', 'dialog'], events: bus })
+    bus.emit('island:change', { islandId: 'intro' })
+    expect([s.mounted, s.failed, seen]).toEqual([['nav'], ['dialog'], ['shared']])
+  })
+
   it('ignores unknown keys in data-enhance and validates enhancement key guard', () => {
     document.body.innerHTML = ''
     expect([collectRequestedKeys(document).known, getDocumentEnhancementKeys()]).toEqual([['nav', 'dialog', 'history', 'runtime', 'hat'], ['nav', 'dialog', 'history', 'runtime', 'hat']])
