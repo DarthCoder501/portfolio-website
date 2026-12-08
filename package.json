@@ -12,7 +12,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p tests/tooling && tsc --noEmit -p tests/contracts",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tests/tooling && tsc --noEmit -p tests/contracts && tsc --noEmit -p tests/shell",
     "lint": "eslint .",
     "test": "vitest run && node --test tests/bootstrap/*.test.js",
     "test:unit": "vitest run",
