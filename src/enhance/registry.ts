@@ -54,12 +54,25 @@ export function createVoyageEvents(): VoyageEventBus {
   }
 }
 
-export function createDefaultEnhancements(): EnhancementRegistry {
-  const noop: EnhancementLoader = async () => ({})
+export function getEnhancementEntryPaths(): Readonly<Record<EnhancementKey, string>> {
   return Object.freeze({
-    nav: noop, dialog: noop, history: noop, runtime: noop,
-    hat: noop, 'project-cylinder': noop, 'project-flip': noop, 'project-gesture': noop,
+    nav: '../navigation/pose.ts', dialog: '../navigation/map-dialog.ts', history: '../navigation/history.ts',
+    runtime: '../motion/runtime.ts', hat: './hat.ts', 'project-cylinder': './project-cylinder.ts',
+    'project-flip': './project-flip.ts', 'project-gesture': './project-gesture.ts',
   })
+}
+const DISCOVERED_LOADERS = import.meta.glob([
+  '../navigation/{pose,map-dialog,history}.ts', '../motion/runtime.ts', './{hat,project-cylinder,project-flip,project-gesture}.ts',
+]) as Readonly<Record<string, EnhancementLoader>>
+
+export function createDefaultEnhancements(loaders: Readonly<Record<string, EnhancementLoader>> = DISCOVERED_LOADERS): EnhancementRegistry {
+  const paths = getEnhancementEntryPaths()
+  const registry: Partial<Record<EnhancementKey, EnhancementLoader>> = {}
+  for (const key of ENHANCEMENT_KEYS) {
+    const loader = loaders[paths[key]]
+    if (loader) registry[key] = loader
+  }
+  return Object.freeze(registry)
 }
 
 export function collectRequestedKeys(root: ParentNode, explicitKeys?: readonly string[]) {
@@ -82,13 +95,11 @@ export async function mountEnhancements(
 ): Promise<EnhancementSession> {
   const events = options.events ?? createVoyageEvents()
   const { known, unknown } = collectRequestedKeys(root, options.keys)
-  const mounted: EnhancementKey[] = []
-  const failed: EnhancementKey[] = []
-  const handles = new Set<EnhancementHandle>()
+  const mounted: EnhancementKey[] = []; const failed: EnhancementKey[] = []; const handles = new Set<EnhancementHandle>()
   await Promise.allSettled(
     known.map(async (key) => {
       const loader = registry[key]
-      if (!loader) { mounted.push(key); return }
+      if (!loader) return
       try {
         const mod = await loader()
         const handle = mod.mount?.({ key, root, events })
@@ -98,18 +109,20 @@ export async function mountEnhancements(
     }),
   )
 
-  let disposed = false
+  let disposed = false; let cancelling = false
   const runCancel = (cause: CancelCause): number => {
     const disposing = disposed
+    cancelling = true
     let errors = 0
     try { errors += events.emit('effect:cancel', { cause }) } catch { errors += 1 }
     for (const handle of [...handles].reverse()) {
       if (disposed !== disposing) break
       try { handle.cancel?.(cause) } catch { errors += 1 }
     }
+    cancelling = false
     return errors
   }
-  const cancel = (cause: CancelCause): number => (disposed ? 0 : runCancel(cause))
+  const cancel = (cause: CancelCause): number => (disposed || cancelling ? 0 : runCancel(cause))
   const dispose = (): number => {
     if (disposed) return 0
     disposed = true

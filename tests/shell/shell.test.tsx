@@ -5,7 +5,7 @@ import { Shell } from '../../src/Shell'
 import { createVoyageRoute } from '../../src/content/route'
 import {
   ENHANCEMENT_KEYS, collectRequestedKeys, createDefaultEnhancements, createVoyageEvents,
-  getDocumentEnhancementKeys, isEnhancementKey, mountEnhancements, type EnhancementRegistry,
+  getDocumentEnhancementKeys, getEnhancementEntryPaths, isEnhancementKey, mountEnhancements, type EnhancementRegistry,
 } from '../../src/enhance/registry'
 
 describe('P05-1+ Static island composition and enhancement slots', () => {
@@ -13,22 +13,12 @@ describe('P05-1+ Static island composition and enhancement slots', () => {
     document.body.innerHTML = renderToStaticMarkup(<Shell />)
     const route = createVoyageRoute()
     const skip = document.querySelector('a')
-    expect(skip?.getAttribute('href')).toBe(route[1].fragment)
-    expect(skip?.textContent).toBe(`Skip to ${route[1].label}`)
-
-    const navLinks = [...document.querySelectorAll('nav[aria-label="Voyage route"] a')]
-    expect(navLinks.map((a) => [a.getAttribute('href'), a.textContent])).toEqual(route.map((s) => [s.fragment, s.label]))
-
+    expect([skip?.getAttribute('href'), skip?.textContent]).toEqual([route[1].fragment, `Skip to ${route[1].label}`])
+    expect([...document.querySelectorAll('nav[aria-label="Voyage route"] a')].map((a) => [a.getAttribute('href'), a.textContent])).toEqual(route.map((s) => [s.fragment, s.label]))
     const sections = [...document.querySelectorAll('main > section')]
-    expect(sections.map((s) => s.id)).toEqual(route.map((s) => s.id))
-    expect(sections.map((s) => s.getAttribute('aria-labelledby'))).toEqual(route.map((s) => s.headingId))
-    expect(document.querySelectorAll('h1')).toHaveLength(1)
-    expect(document.querySelectorAll('h2')).toHaveLength(4)
-    expect(sections.map((s) => s.querySelector('h1, h2')?.id)).toEqual(route.map((s) => s.headingId))
-
-    expect(document.querySelector('[data-art-slot="voyage"]')?.textContent).toBe('')
-    expect(document.querySelector('[data-art-slot="poster"]')?.textContent).toBe('')
-    expect(document.querySelectorAll('[data-art-slot="island"]')).toHaveLength(5)
+    expect([sections.map((s) => s.id), sections.map((s) => s.getAttribute('aria-labelledby')), sections.map((s) => s.querySelector('h1, h2')?.id)]).toEqual([route.map((s) => s.id), route.map((s) => s.headingId), route.map((s) => s.headingId)])
+    expect([document.querySelectorAll('h1').length, document.querySelectorAll('h2').length]).toEqual([1, 4])
+    expect([document.querySelector('[data-art-slot="voyage"]')?.textContent, document.querySelector('[data-art-slot="poster"]')?.textContent, document.querySelectorAll('[data-art-slot="island"]').length]).toEqual(['', '', 5])
   })
 
   it('loads and mounts each known enhancement once and runs cancel then dispose in reverse order', async () => {
@@ -60,13 +50,22 @@ describe('P05-1+ Static island composition and enhancement slots', () => {
 
   it('provides safe default loaders, browser entry boot, and typed event bus', async () => {
     document.body.innerHTML = renderToStaticMarkup(<Shell />)
-    expect(Object.keys(createDefaultEnhancements())).toEqual([...ENHANCEMENT_KEYS])
+    const expectedPaths = [
+      ['nav', '../navigation/pose.ts'], ['dialog', '../navigation/map-dialog.ts'], ['history', '../navigation/history.ts'],
+      ['runtime', '../motion/runtime.ts'], ['hat', './hat.ts'], ['project-cylinder', './project-cylinder.ts'],
+      ['project-flip', './project-flip.ts'], ['project-gesture', './project-gesture.ts'],
+    ] as const
+    expect(Object.entries(getEnhancementEntryPaths())).toEqual(expectedPaths)
+    expect(Object.keys(createDefaultEnhancements())).toEqual([])
+    const mounts: string[] = []
+    const mapped = createDefaultEnhancements(Object.fromEntries(expectedPaths.map(([k, p]) => [p, async () => (k === 'hat' ? {} : { mount: ({ key }) => { mounts.push(`${k}:${key}`) } })])))
+    expect(Object.keys(mapped)).toEqual([...ENHANCEMENT_KEYS])
+    const sMapped = await mountEnhancements(document, mapped)
+    expect([sMapped.mounted, mounts, sMapped.cancel('skip'), sMapped.dispose()]).toEqual([[...ENHANCEMENT_KEYS], ENHANCEMENT_KEYS.filter((k) => k !== 'hat').map((k) => `${k}:${k}`), 0, 0])
 
     const { sessionPromise } = await import('../../src/entry')
     const booted = await sessionPromise
-    expect(booted.mounted).toEqual([...ENHANCEMENT_KEYS])
-    expect(booted.failed).toEqual([])
-    expect(booted.dispose()).toBe(0)
+    expect([booted.mounted, booted.failed, booted.dispose()]).toEqual([[], [], 0])
 
     const bus = createVoyageEvents()
     const seenA: string[] = []; const seenB: string[] = []
@@ -78,11 +77,9 @@ describe('P05-1+ Static island composition and enhancement slots', () => {
     bus.emit('island:change', { islandId: 'projects' })
     unsubA()
     bus.emit('island:change', { islandId: 'contact' })
-    expect(seenA).toEqual(['projects'])
-    expect(seenB).toEqual(['projects', 'contact'])
+    expect([seenA, seenB]).toEqual([['projects'], ['projects', 'contact']])
     bus.clear()
-    expect(bus.emit('island:change', { islandId: 'intro' })).toBe(0)
-    expect(seenB).toEqual(['projects', 'contact'])
+    expect([bus.emit('island:change', { islandId: 'intro' }), seenB]).toEqual([0, ['projects', 'contact']])
   })
 })
 
@@ -92,37 +89,24 @@ describe('P05-1− Adverse enhancement isolation and unknown module handling', (
     const okMount = vi.fn(() => ({ cancel: () => { throw new Error('cancel boom') }, dispose: () => { throw new Error('dispose boom') } }))
     const survivorDispose = vi.fn(); const cancelOnly = vi.fn()
     const registry: EnhancementRegistry = {
-      nav: async () => ({ mount: okMount }),
-      dialog: async () => { throw new Error('chunk failed') },
+      nav: async () => ({ mount: okMount }), dialog: async () => { throw new Error('chunk failed') },
       history: async () => ({ mount: () => { throw new Error('init failed') } }),
-      runtime: async () => ({ mount: () => ({ dispose: survivorDispose }) }),
-      hat: async () => ({ mount: () => ({ cancel: cancelOnly }) }),
+      runtime: async () => ({ mount: () => ({ dispose: survivorDispose }) }), hat: async () => ({ mount: () => ({ cancel: cancelOnly }) }),
     }
     const session = await mountEnhancements(document, registry, { keys: ['nav', 'dialog', 'history', 'runtime', 'hat', 'project-flip', 'unknown-mod', 'nav', ''] })
-    expect([session.mounted, session.failed, session.ignored]).toEqual([['project-flip', 'nav', 'runtime', 'hat'], ['dialog', 'history'], ['unknown-mod']])
-    expect(okMount).toHaveBeenCalledTimes(1)
+    expect([session.mounted, session.failed, session.ignored, okMount.mock.calls.length]).toEqual([['nav', 'runtime', 'hat'], ['dialog', 'history'], ['unknown-mod'], 1])
     const route = createVoyageRoute()
-    expect(document.querySelector('main')).not.toBeNull()
-    expect([...document.querySelectorAll('main > section')].map((s) => s.id)).toEqual(route.map((s) => s.id))
-    expect([...document.querySelectorAll('nav[aria-label="Voyage route"] a')].map((a) => a.getAttribute('href'))).toEqual(route.map((s) => s.fragment))
-    expect(document.querySelector('a[data-slot="skip-link"]')?.getAttribute('href')).toBe(route[1].fragment)
-    expect(session.cancel('hidden')).toBe(1)
+    expect([document.querySelector('main') !== null, [...document.querySelectorAll('main > section')].map((s) => s.id), [...document.querySelectorAll('nav[aria-label="Voyage route"] a')].map((a) => a.getAttribute('href')), document.querySelector('a[data-slot="skip-link"]')?.getAttribute('href')]).toEqual([true, route.map((s) => s.id), route.map((s) => s.fragment), route[1].fragment])
+    expect([session.cancel('hidden'), session.dispose(), survivorDispose.mock.calls.length]).toEqual([1, 2, 1])
     expect(cancelOnly).toHaveBeenCalledWith('hidden')
-    expect(session.dispose()).toBe(2)
-    expect(survivorDispose).toHaveBeenCalledTimes(1)
   })
 
   it('ignores unknown keys in data-enhance and validates enhancement key guard', () => {
     document.body.innerHTML = ''
-    expect(collectRequestedKeys(document).known).toEqual([...getDocumentEnhancementKeys()])
-    expect(getDocumentEnhancementKeys()).toEqual(['nav', 'dialog', 'history', 'runtime', 'hat'])
-
+    expect([collectRequestedKeys(document).known, getDocumentEnhancementKeys()]).toEqual([['nav', 'dialog', 'history', 'runtime', 'hat'], ['nav', 'dialog', 'history', 'runtime', 'hat']])
     document.body.innerHTML = '<div data-enhance="  hat   unknown-x  "></div><div data-enhance=""></div>'
     const collected = collectRequestedKeys(document)
-    expect(collected.known).toEqual(['nav', 'dialog', 'history', 'runtime', 'hat'])
-    expect(collected.unknown).toEqual(['unknown-x'])
-    expect(isEnhancementKey('project-cylinder')).toBe(true)
-    expect(isEnhancementKey('hijack')).toBe(false)
+    expect([collected.known, collected.unknown, isEnhancementKey('project-cylinder'), isEnhancementKey('hijack')]).toEqual([['nav', 'dialog', 'history', 'runtime', 'hat'], ['unknown-x'], true, false])
   })
 
   it('runs cancel and dispose in exact reverse mount order when loaders resolve out of request order', async () => {
@@ -173,10 +157,14 @@ describe('P05-1− Adverse enhancement isolation and unknown module handling', (
       : ['event:dispose', 'dialog:dispose', 'nav:dispose', 'dialog:disposed', 'nav:disposed'])
 
     const evCalls: string[] = []
-    const s2 = await mountEnhancements(document, { nav: async () => ({ mount: () => ({ cancel: (r) => evCalls.push(r), dispose: () => evCalls.push('disposed') }) }) }, { keys: ['nav'] })
+    let reDepth = 0
+    const s2 = await mountEnhancements(document, { nav: async () => ({ mount: () => ({ cancel: (r) => { evCalls.push(r); if (++reDepth < 3) s2.cancel(r as 'route') }, dispose: () => evCalls.push('disposed') }) }) }, { keys: ['nav'] })
+    const unsubReentrant = s2.events.on('effect:cancel', ({ cause: c }) => { if (++reDepth < 3) s2.cancel(c); evCalls.push(`re:${c}`) })
+    expect(s2.cancel('route')).toBe(0)
+    unsubReentrant()
     s2.events.on('effect:cancel', () => { s2.dispose() })
     s2.events.on('effect:cancel', ({ cause: c }) => evCalls.push(`event:${c}`))
     expect(cause === 'route' ? s2.cancel(cause) : s2.dispose()).toBe(0)
-    expect(evCalls).toEqual(['event:dispose', 'dispose', 'disposed'])
+    expect(evCalls).toEqual(['re:route', 'route', 'event:dispose', 'dispose', 'disposed'])
   })
 })
