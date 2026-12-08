@@ -72,12 +72,7 @@ export function collectRequestedKeys(root: ParentNode, explicitKeys?: readonly s
   return { known, unknown }
 }
 
-/**
- * Lifecycle order:
- * 1. Mount: each known key loads independently and mounts at most once; one failure never blocks others.
- * 2. Cancel: emits `effect:cancel` and invokes `handle.cancel(cause)` in reverse mount order (LIFO).
- * 3. Dispose: runs `cancel('dispose')`, then `handle.dispose()` in reverse mount order, then clears events.
- */
+/** Load independently. Cancel and dispose handles in reverse mount order. */
 export async function mountEnhancements(
   root: ParentNode,
   registry: EnhancementRegistry = createDefaultEnhancements(),
@@ -103,9 +98,13 @@ export async function mountEnhancements(
 
   let disposed = false
   const runCancel = (cause: CancelCause): number => {
+    const disposing = disposed
     let errors = 0
     try { events.emit('effect:cancel', { cause }) } catch { errors += 1 }
-    for (const handle of [...handles].reverse()) { try { handle.cancel?.(cause) } catch { errors += 1 } }
+    for (const handle of [...handles].reverse()) {
+      if (disposed !== disposing) break
+      try { handle.cancel?.(cause) } catch { errors += 1 }
+    }
     return errors
   }
   const cancel = (cause: CancelCause): number => (disposed ? 0 : runCancel(cause))
