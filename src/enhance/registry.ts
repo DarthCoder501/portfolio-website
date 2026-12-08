@@ -102,11 +102,11 @@ export async function mountEnhancements(
       if (!loader) return
       const unsubs = new Set<() => void>()
       const release = () => { for (const off of [...unsubs]) { unsubs.delete(off); try { off() } catch { /* keep releasing */ } } }
-      releases.push(release); let dead = false
+      let dead = false; const close = () => { dead = true; release() }; releases.push(close)
       const scopedEvents: VoyageEventBus = {
         // The wrapper gives each mount its own listener identity, so rollback never removes another module's callback.
         on(type, listener) { if (dead) return () => {}; const off = events.on(type, (detail) => listener(detail)); unsubs.add(off); return () => { unsubs.delete(off); off() } },
-        emit: (type, detail) => events.emit(type, detail),
+        emit: (type, detail) => (dead ? 0 : events.emit(type, detail)),
         clear: release,
       }
       try {
@@ -115,8 +115,8 @@ export async function mountEnhancements(
         mounted.push(key)
         if (handle) handles.add(handle)
       } catch {
-        failed.push(key); dead = true
-        release()
+        failed.push(key)
+        close()
       }
     }),
   )
@@ -140,8 +140,8 @@ export async function mountEnhancements(
     disposed = true
     let errors = runCancel('dispose')
     for (const handle of [...handles].reverse()) { try { handle.dispose?.() } catch { errors += 1 } }
-    for (const release of releases) release()
-    if (!options.events) try { events.clear() } catch { errors += 1 } // a caller-supplied bus keeps its own listeners
+    for (const close of releases) close()
+    if (!options.events) events.clear() // a caller-supplied bus keeps its own listeners
     return errors
   }
   return { mounted, failed, ignored: unknown, events, cancel, dispose }

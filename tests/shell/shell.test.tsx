@@ -5,7 +5,7 @@ import { Shell } from '../../src/Shell'
 import { createVoyageRoute } from '../../src/content/route'
 import {
   ENHANCEMENT_KEYS, collectRequestedKeys, createDefaultEnhancements, createVoyageEvents,
-  getDocumentEnhancementKeys, getEnhancementEntryPaths, isEnhancementKey, mountEnhancements, type EnhancementRegistry,
+  getDocumentEnhancementKeys, getEnhancementEntryPaths, isEnhancementKey, mountEnhancements, type EnhancementRegistry, type VoyageEventBus,
 } from '../../src/enhance/registry'
 
 describe('P05-1+ Static island composition and enhancement slots', () => {
@@ -106,18 +106,18 @@ describe('P05-1− Adverse enhancement isolation and unknown module handling', (
   })
 
   it('rolls back only the failing mount, survives a throwing unsubscribe, and disposes only its own listeners', async () => {
-    const seen: string[] = []; const shared = () => { seen.push('shared') }
+    const seen: string[] = []; const shared = () => { seen.push('shared') }; let late: VoyageEventBus
     const bus = createVoyageEvents(); const on = bus.on; let offs = 0
     bus.on = (t, l) => { const off = on(t, l); return () => { if (!offs++) throw new Error('off boom'); off() } }
     bus.on('island:change', () => { seen.push('app') })
     const s = await mountEnhancements(document, {
-      nav: async () => ({ mount: ({ events }) => { events.on('island:change', shared) } }),
+      nav: async () => ({ mount: ({ events }) => { events.on('island:change', shared); events.on('island:change', () => { seen.push('gone') })(); late = events } }),
       dialog: async () => ({ mount: ({ events }) => { events.on('island:change', () => { seen.push('a') }); events.on('island:change', shared); setTimeout(() => events.on('island:change', shared)); throw new Error('x') } }),
     }, { keys: ['nav', 'dialog'], events: bus })
     await new Promise((r) => setTimeout(r))
     bus.emit('island:change', { islandId: 'intro' })
     expect([s.mounted, s.failed, seen]).toEqual([['nav'], ['dialog'], ['app', 'shared', 'a']])
-    seen.length = 0; s.dispose(); bus.emit('island:change', { islandId: 'intro' })
+    seen.length = 0; s.dispose(); late!.on('island:change', shared); bus.emit('island:change', { islandId: 'intro' })
     expect(seen).toEqual(['app', 'a'])
   })
 
