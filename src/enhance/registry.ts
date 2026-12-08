@@ -20,7 +20,7 @@ export interface VoyageEventBus {
 }
 export interface EnhancementContext { readonly key: EnhancementKey; readonly root: ParentNode; readonly events: VoyageEventBus }
 export interface EnhancementHandle { readonly cancel?: (cause: CancelCause) => void; readonly dispose?: () => void }
-export interface EnhancementModule { readonly mount?: (ctx: EnhancementContext) => EnhancementHandle | void }
+export interface EnhancementModule { readonly mount: (ctx: EnhancementContext) => EnhancementHandle | void }
 export type EnhancementLoader = () => Promise<EnhancementModule>
 export type EnhancementRegistry = Partial<Record<EnhancementKey, EnhancementLoader>>
 export interface EnhancementSession {
@@ -100,12 +100,21 @@ export async function mountEnhancements(
     known.map(async (key) => {
       const loader = registry[key]
       if (!loader) return
+      const unsubs: Array<() => void> = []
+      const scopedEvents: VoyageEventBus = {
+        on(type, listener) { const unsub = events.on(type, listener); unsubs.push(unsub); return unsub },
+        emit: (type, detail) => events.emit(type, detail),
+        clear: () => events.clear(),
+      }
       try {
         const mod = await loader()
-        const handle = mod.mount?.({ key, root, events })
+        const handle = mod.mount({ key, root, events: scopedEvents })
         mounted.push(key)
         if (handle) handles.add(handle)
-      } catch { failed.push(key) }
+      } catch {
+        for (const unsub of unsubs) unsub()
+        failed.push(key)
+      }
     }),
   )
 
