@@ -5,6 +5,6 @@ export default {
   thresholds: { high: 90, low: 90, break: 90 },
   ignorePatterns: ['.tools', 'test-results', 'dist', 'playwright-report'],
   mutate: ['scripts/quality/gates.js'],
-  testFiles: ['tests/tooling/gates.test.ts', 'tests/tooling/heading.test.ts', 'tests/tooling/fixtures/**/*.test.js'],
+  testFiles: ['tests/tooling/gates.test.ts', 'tests/tooling/heading.test.ts', 'tests/tooling/fixtures/**/*.test.js', 'tests/contracts/**/*.test.ts'],
   vitest: { configFile: 'vitest.config.ts' },
 }
