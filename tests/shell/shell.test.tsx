@@ -105,16 +105,20 @@ describe('P05-1− Adverse enhancement isolation and unknown module handling', (
     expect(cancelOnly).toHaveBeenCalledWith('hidden')
   })
 
-  it('rolls back only the failing mount and survives a throwing unsubscribe', async () => {
+  it('rolls back only the failing mount, survives a throwing unsubscribe, and disposes only its own listeners', async () => {
     const seen: string[] = []; const shared = () => { seen.push('shared') }
-    const bus = createVoyageEvents(); const on = bus.on
-    bus.on = (t, l) => { const off = on(t, l); return () => { off(); throw new Error('off boom') } }
+    const bus = createVoyageEvents(); const on = bus.on; let offs = 0
+    bus.on = (t, l) => { const off = on(t, l); return () => { if (!offs++) throw new Error('off boom'); off() } }
+    bus.on('island:change', () => { seen.push('app') })
     const s = await mountEnhancements(document, {
       nav: async () => ({ mount: ({ events }) => { events.on('island:change', shared) } }),
-      dialog: async () => ({ mount: ({ events }) => { events.on('island:change', shared); events.on('island:change', shared); events.clear(); throw new Error('x') } }),
+      dialog: async () => ({ mount: ({ events }) => { events.on('island:change', () => { seen.push('a') }); events.on('island:change', shared); setTimeout(() => events.on('island:change', shared)); throw new Error('x') } }),
     }, { keys: ['nav', 'dialog'], events: bus })
+    await new Promise((r) => setTimeout(r))
     bus.emit('island:change', { islandId: 'intro' })
-    expect([s.mounted, s.failed, seen]).toEqual([['nav'], ['dialog'], ['shared']])
+    expect([s.mounted, s.failed, seen]).toEqual([['nav'], ['dialog'], ['app', 'shared', 'a']])
+    seen.length = 0; s.dispose(); bus.emit('island:change', { islandId: 'intro' })
+    expect(seen).toEqual(['app', 'a'])
   })
 
   it('ignores unknown keys in data-enhance and validates enhancement key guard', () => {
@@ -152,7 +156,7 @@ describe('P05-1− Adverse enhancement isolation and unknown module handling', (
     const customEvents: string[] = []
     const badBus = { on: () => () => {}, emit: () => { throw new Error('emit boom') }, clear: () => { throw new Error('clear boom') } }
     const sCustom = await mountEnhancements(document, { nav: async () => ({ mount: () => ({ cancel: (c) => customEvents.push(c), dispose: () => customEvents.push('disposed') }) }) }, { keys: ['nav'], events: badBus })
-    expect([sCustom.cancel('skip'), sCustom.dispose(), customEvents]).toEqual([1, 2, ['skip', 'dispose', 'disposed']])
+    expect([sCustom.cancel('skip'), sCustom.dispose(), customEvents]).toEqual([1, 1, ['skip', 'dispose', 'disposed']])
     expect(events).toEqual(['seen:skip', 'cancel:dialog:skip', 'cancel:nav:skip', 'seen:dispose', 'cancel:dialog:dispose', 'cancel:nav:dispose', 'dispose:dialog', 'dispose:nav'])
   })
 

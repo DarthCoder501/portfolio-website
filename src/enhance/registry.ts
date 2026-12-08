@@ -95,16 +95,17 @@ export async function mountEnhancements(
 ): Promise<EnhancementSession> {
   const events = options.events ?? createVoyageEvents()
   const { known, unknown } = collectRequestedKeys(root, options.keys)
-  const mounted: EnhancementKey[] = []; const failed: EnhancementKey[] = []; const handles = new Set<EnhancementHandle>()
+  const mounted: EnhancementKey[] = []; const failed: EnhancementKey[] = []; const handles = new Set<EnhancementHandle>(); const releases: Array<() => void> = []
   await Promise.allSettled(
     known.map(async (key) => {
       const loader = registry[key]
       if (!loader) return
       const unsubs = new Set<() => void>()
       const release = () => { for (const off of [...unsubs]) { unsubs.delete(off); try { off() } catch { /* keep releasing */ } } }
+      releases.push(release); let dead = false
       const scopedEvents: VoyageEventBus = {
         // The wrapper gives each mount its own listener identity, so rollback never removes another module's callback.
-        on(type, listener) { const off = events.on(type, (detail) => listener(detail)); unsubs.add(off); return () => { unsubs.delete(off); off() } },
+        on(type, listener) { if (dead) return () => {}; const off = events.on(type, (detail) => listener(detail)); unsubs.add(off); return () => { unsubs.delete(off); off() } },
         emit: (type, detail) => events.emit(type, detail),
         clear: release,
       }
@@ -114,7 +115,7 @@ export async function mountEnhancements(
         mounted.push(key)
         if (handle) handles.add(handle)
       } catch {
-        failed.push(key)
+        failed.push(key); dead = true
         release()
       }
     }),
@@ -139,7 +140,8 @@ export async function mountEnhancements(
     disposed = true
     let errors = runCancel('dispose')
     for (const handle of [...handles].reverse()) { try { handle.dispose?.() } catch { errors += 1 } }
-    try { events.clear() } catch { errors += 1 }
+    for (const release of releases) release()
+    if (!options.events) try { events.clear() } catch { errors += 1 } // a caller-supplied bus keeps its own listeners
     return errors
   }
   return { mounted, failed, ignored: unknown, events, cancel, dispose }
