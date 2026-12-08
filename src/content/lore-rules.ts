@@ -35,10 +35,17 @@ export function isFruitClass(value: string): value is FruitClass {
   return (Object.keys(fruitClasses()) as readonly string[]).includes(value)
 }
 
+function fruitBase(value: string): string {
+  const comma = value.indexOf(',')
+  return (comma === -1 ? value : value.slice(0, comma)).trim().toLowerCase()
+}
+
 export function validateFruitName(name: string, field: string): string {
   const doubled = /^(\p{L}+) \1 no Mi(?:, Model: \p{L}+)?$/u
   const value = requireText(name, field)
-  if (value === 'Kumo Kumo no Mi' || value === 'Hebi Hebi no Mi') throw new ContractValidationError(field, 'canon fruit name')
+  const base = fruitBase(value)
+  const bareHebi = base === 'hebi hebi no mi' && !value.includes(', Model: ')
+  if (base === 'kumo kumo no mi' || bareHebi) throw new ContractValidationError(field, 'canon fruit name')
   if (!doubled.test(value)) throw new ContractValidationError(field, 'doubled word and no Mi required')
   return value
 }
@@ -77,11 +84,13 @@ export function validateProjectLore(input: ProjectLoreInput): { readonly fruit: 
       functional: tax.functional,
       tools: Object.freeze(tools.map((tool, index) => {
         const text = requireText(tool, `haki.${key}[${index}]`)
-        if (text === plainTech || seen.has(text)) throw new ContractValidationError(`haki.${key}[${index}]`, 'duplicate tool')
-        seen.add(text)
+        const folded = text.toLowerCase()
+        if (folded === plainTech.toLowerCase() || seen.has(folded)) throw new ContractValidationError(`haki.${key}[${index}]`, 'duplicate tool')
+        seen.add(folded)
         return text
       })),
     }))
   }
+  if (haki.length === 0) throw new ContractValidationError('haki', 'at least one Haki category required')
   return Object.freeze({ fruit, haki: Object.freeze(haki) })
 }

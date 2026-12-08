@@ -1,6 +1,6 @@
 # Editing a project card
 
-Pick the core technology’s Devil Fruit from `src/content/devil-fruits.ts`, or coin a row with the same rules. `validateProjectLore` in `src/content/lore-rules.ts` is the build-time check.
+Pick the core technology’s Devil Fruit from `src/content/devil-fruits.ts`, or coin a row with the same rules. Call `validateProjectLore` from `src/content/lore-rules.ts` on that card before committing it. Today the callers are the tests in `tests/content/devil-fruits.test.ts`. `vite build` does not run the validator until a later card authors project entries.
 
 ## Fruit name
 

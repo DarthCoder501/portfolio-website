@@ -4,22 +4,22 @@ import { HAKI_TAXONOMY, hakiTaxonomy, validateProjectLore } from '../../src/cont
 import { ContractValidationError } from '../../src/content/schema'
 
 const FIXTURE = [
-  { key: 'python', name: 'Hebi Hebi no Mi, Model: Python', plainTech: 'Python', meaning: 'hebi = snake' },
+  { key: 'python', name: 'Hebi Hebi no Mi, Model: Python', plainTech: 'Python', note: 'hebi = snake; Model: Python avoids bare canon Hebi Hebi' },
   { key: 'typescript', name: 'Taipu Taipu no Mi', plainTech: 'TypeScript' },
   { key: 'react', name: 'Reakuto Reakuto no Mi', plainTech: 'React' },
-  { key: 'nextjs', name: 'Nekusuto Nekusuto no Mi', plainTech: 'Next.js' },
-  { key: 'fastapi', name: 'Haya Haya no Mi', plainTech: 'FastAPI', meaning: 'haya = fast' },
-  { key: 'tailwind', name: 'Oikaze Oikaze no Mi', plainTech: 'Tailwind CSS', meaning: 'oikaze = tailwind' },
-  { key: 'pytorch', name: 'Taimatsu Taimatsu no Mi', plainTech: 'PyTorch', meaning: 'taimatsu = torch' },
-  { key: 'pinecone', name: 'Matsu Matsu no Mi', plainTech: 'Pinecone', meaning: 'matsu = pine' },
-  { key: 'gemini', name: 'Futago Futago no Mi', plainTech: 'Gemini', meaning: 'futago = twins' },
-  { key: 'embeddings', name: 'Bekutoru Bekutoru no Mi', plainTech: 'Embeddings / vectors' },
-  { key: 'pyspark', name: 'Hibana Hibana no Mi', plainTech: 'PySpark', meaning: 'hibana = spark' },
-  { key: 'databricks', name: 'Renga Renga no Mi', plainTech: 'Databricks', meaning: 'renga = brick' },
-  { key: 'docker', name: 'Kontena Kontena no Mi', plainTech: 'Docker', meaning: 'kontena = container' },
-  { key: 'cloud', name: 'Kuraudo Kuraudo no Mi', plainTech: 'Cloud (AWS, Cloudflare)' },
-  { key: 'transformers', name: 'Henshin Henshin no Mi', plainTech: 'Transformers', meaning: 'henshin = transform' },
-  { key: 'browser-extension', name: 'Kakuchō Kakuchō no Mi', plainTech: 'Browser extension', meaning: 'kakuchō = extension' },
+  { key: 'nextjs', name: 'Nekusuto Nekusuto no Mi', plainTech: 'Next.js', note: 'Used on Rotation' },
+  { key: 'fastapi', name: 'Haya Haya no Mi', plainTech: 'FastAPI', note: 'haya = fast' },
+  { key: 'tailwind', name: 'Oikaze Oikaze no Mi', plainTech: 'Tailwind CSS', note: 'oikaze = tailwind' },
+  { key: 'pytorch', name: 'Taimatsu Taimatsu no Mi', plainTech: 'PyTorch', note: 'taimatsu = torch' },
+  { key: 'pinecone', name: 'Matsu Matsu no Mi', plainTech: 'Pinecone', note: 'matsu = pine' },
+  { key: 'gemini', name: 'Futago Futago no Mi', plainTech: 'Gemini', note: 'futago = twins' },
+  { key: 'embeddings', name: 'Bekutoru Bekutoru no Mi', plainTech: 'Embeddings / vectors', note: 'Used on TheOneRec' },
+  { key: 'pyspark', name: 'Hibana Hibana no Mi', plainTech: 'PySpark', note: 'hibana = spark' },
+  { key: 'databricks', name: 'Renga Renga no Mi', plainTech: 'Databricks', note: 'renga = brick' },
+  { key: 'docker', name: 'Kontena Kontena no Mi', plainTech: 'Docker', note: 'kontena = container' },
+  { key: 'cloud', name: 'Kuraudo Kuraudo no Mi', plainTech: 'Cloud (AWS, Cloudflare)', note: 'Avoids canon Kumo Kumo' },
+  { key: 'transformers', name: 'Henshin Henshin no Mi', plainTech: 'Transformers', note: 'henshin = transform' },
+  { key: 'browser-extension', name: 'Kakuchō Kakuchō no Mi', plainTech: 'Browser extension', note: 'kakuchō = extension; used on JohnnyCheck' },
 ]
 
 function expectErr(fn: () => unknown, field: string, messagePart: string) {
@@ -37,8 +37,8 @@ test('C05-1+ glossary matches the sixteen-row fixture, macrons, Model: Python, m
   const classes = fruitClasses()
   expect([glossary, DEVIL_FRUIT_GLOSSARY, classes, FRUIT_CLASSES]).toEqual([FIXTURE, FIXTURE, { Logia: 'infrastructure & data', Zoan: 'models & animals', Paramecia: 'tools' }, { Logia: 'infrastructure & data', Zoan: 'models & animals', Paramecia: 'tools' }])
   expect([glossary.find((row) => row.key === 'python')?.name, glossary.find((row) => row.key === 'browser-extension')?.name]).toEqual(['Hebi Hebi no Mi, Model: Python', 'Kakuchō Kakuchō no Mi'])
-  expect(glossary.filter((row) => row.meaning !== undefined).map((row) => row.key)).toEqual(['python', 'fastapi', 'tailwind', 'pytorch', 'pinecone', 'gemini', 'pyspark', 'databricks', 'docker', 'transformers', 'browser-extension'])
-  expect(glossary.filter((row) => !('meaning' in row)).map((row) => row.key)).toEqual(['typescript', 'react', 'nextjs', 'embeddings', 'cloud'])
+  expect(glossary.filter((row) => row.note !== undefined).map((row) => row.key)).toEqual(['python', 'nextjs', 'fastapi', 'tailwind', 'pytorch', 'pinecone', 'gemini', 'embeddings', 'pyspark', 'databricks', 'docker', 'cloud', 'transformers', 'browser-extension'])
+  expect(glossary.filter((row) => !('note' in row)).map((row) => row.key)).toEqual(['typescript', 'react'])
   expect([Object.isFrozen(glossary), Object.isFrozen(classes), glossary.every((row) => Object.isFrozen(row) && !('fruitClass' in row))]).toEqual([true, true, true])
   for (const row of FIXTURE) {
     const lore = validateProjectLore({ fruits: [{ name: ` ${row.name} `, plainTech: ` ${row.plainTech} ` }], haki })
@@ -50,6 +50,9 @@ test('C05-1− rejects canon names, a non-doubled name, a blank technology label
   const fruit = { name: 'Taipu Taipu no Mi', plainTech: 'TypeScript' }
   expectErr(() => validateProjectLore({ fruits: [{ ...fruit, name: '  Kumo Kumo no Mi  ' }], haki }), 'fruits[0].name', 'canon fruit name')
   expectErr(() => validateProjectLore({ fruits: [{ ...fruit, name: ' Hebi Hebi no Mi ' }], haki }), 'fruits[0].name', 'canon fruit name')
+  expectErr(() => validateProjectLore({ fruits: [{ ...fruit, name: 'hebi hebi no Mi' }], haki }), 'fruits[0].name', 'canon fruit name')
+  expectErr(() => validateProjectLore({ fruits: [{ ...fruit, name: 'Kumo Kumo no Mi, Model: Cloud' }], haki }), 'fruits[0].name', 'canon fruit name')
+  expectErr(() => validateProjectLore({ fruits: [{ ...fruit, name: 'Kumo Kumo no Mi , Model: Cloud' }], haki }), 'fruits[0].name', 'canon fruit name')
   expectErr(() => validateProjectLore({ fruits: [{ ...fruit, name: 'Reakuto Reakuto' }], haki }), 'fruits[0].name', 'doubled word and no Mi required')
   expectErr(() => validateProjectLore({ fruits: [{ ...fruit, name: 'xTaipu Taipu no Mi' }], haki }), 'fruits[0].name', 'doubled word and no Mi required')
   expectErr(() => validateProjectLore({ fruits: [{ ...fruit, name: 'Taipu Taipu no Mi extra' }], haki }), 'fruits[0].name', 'doubled word and no Mi required')
@@ -94,4 +97,7 @@ test('C05-2− rejects zero fruits, two fruits, an empty tool list, a duplicate 
   expectErr(() => validateProjectLore({ fruits: [fruit], haki: { nope: ['Vitest'] } }), 'haki.nope', 'unknown Haki category')
   expectErr(() => validateProjectLore({ fruits: [fruit], haki: { armament: ['Next.js'] } }), 'haki.armament[0]', 'duplicate tool')
   expectErr(() => validateProjectLore({ fruits: [fruit], haki: { armament: ['  '] } }), 'haki.armament[0]', 'required text')
+  expectErr(() => validateProjectLore({ fruits: [fruit], haki: {} }), 'haki', 'at least one Haki category required')
+  expectErr(() => validateProjectLore({ fruits: [fruit], haki: { armament: ['Vitest'], observation: ['vitest'] } }), 'haki.observation[0]', 'duplicate tool')
+  expectErr(() => validateProjectLore({ fruits: [{ name: 'Hebi Hebi no Mi, Model: Python', plainTech: 'Python' }], haki: { armament: ['python'] } }), 'haki.armament[0]', 'duplicate tool')
 })
