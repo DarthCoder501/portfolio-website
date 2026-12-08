@@ -6,23 +6,37 @@ import { dirname, join, sep } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { flag } from './gates.js'
 
-export const lanes = () => ({
-  'linux-chromium': { platform: 'linux', browser: 'chromium', agent: 'Linux', phone: false },
-  'linux-iphone': { platform: 'linux', browser: 'webkit', agent: 'iPhone OS', phone: true },
-  'windows-chromium': { platform: 'win32', browser: 'chromium', agent: 'Windows NT', phone: false },
-})
-export const required = mode => ({ pr: Object.keys(lanes()), wave: [...Object.keys(lanes()), 'simulator-safari'] })[mode]
-export const simctl = {
-  listBooted: () => JSON.parse(execFileSync('xcrun', ['simctl', 'list', 'devices', 'booted', '--json'], { encoding: 'utf8' })),
+export function lanes() {
+  return {
+    'linux-chromium': { platform: 'linux', browser: 'chromium', agent: 'Linux', phone: false },
+    'linux-iphone': { platform: 'linux', browser: 'webkit', agent: 'iPhone OS', phone: true },
+    'windows-chromium': { platform: 'win32', browser: 'chromium', agent: 'Windows NT', phone: false },
+  }
 }
-const min = { width: 320, height: 480 }
-const filled = value => typeof value === 'string' && value.trim() !== ''
+export function required(mode) {
+  const names = Object.keys(lanes())
+  return { pr: names, wave: [...names, 'simulator-safari'] }[mode]
+}
+/** @param {(file: string, args: readonly string[], options: { encoding: 'utf8' }) => string} [run] */
+export function listBooted(run = execFileSync) {
+  return JSON.parse(run('xcrun', ['simctl', 'list', 'devices', 'booted', '--json'], { encoding: 'utf8' }))
+}
+let bound
+export function simulatorApi() {
+  bound ??= { listBooted }
+  return bound
+}
+function filled(value) {
+  return typeof value === 'string' && value.trim() !== ''
+}
 function screenshotInfo(path) {
   const png = readFileSync(path)
   const { width, height } = createRequire(import.meta.url)('playwright-core/lib/utilsBundle').PNG.sync.read(png)
   return { bytes: png.length, width, height }
 }
-const usable = shot => shot?.bytes > 0 && shot.width >= min.width && shot.height >= min.height
+function usable(shot) {
+  return Boolean(shot) && shot.bytes > 0 && shot.width >= 320 && shot.height >= 480
+}
 
 export function laneProblems(data, sha) {
   const { lane, runner = {}, browser = {}, page = {}, simulator = {}, screenshot = {}, inspection = {} } = data
@@ -66,7 +80,7 @@ function readEntries(dir) {
         const artifacts = join(dir, dirname(file))
         const listed = bootedIphone(JSON.parse(readFileSync(join(artifacts, 'simulator-booted.txt'))), data.simulator.device)
         const shot = screenshotInfo(join(artifacts, 'simulator-safari.png'))
-        const live = process.platform === 'darwin' ? bootedIphone(simctl.listBooted(), data.simulator.device) : data.simulator
+        const live = process.platform === 'darwin' ? bootedIphone(simulatorApi().listBooted(), data.simulator.device) : data.simulator
         if (!usable(shot) || !isDeepStrictEqual(shot, data.screenshot) || !isDeepStrictEqual(listed, data.simulator) || !isDeepStrictEqual(live, data.simulator)) {
           throw new Error('Simulator artifacts do not match')
         }
@@ -89,7 +103,7 @@ export function main(argv, say) {
     }
     if (cmd === 'simulator') {
       const listingPath = flag(rest, '--booted'), device = flag(rest, '--device'), out = flag(rest, '--out'), shotPath = flag(rest, '--screenshot')
-      const live = bootedIphone(simctl.listBooted(), device)
+      const live = bootedIphone(simulatorApi().listBooted(), device)
       const listed = bootedIphone(JSON.parse(readFileSync(listingPath)), device)
       if (!live || !isDeepStrictEqual(live, listed)) return finish(['simulator-safari: booted listing is not live simctl output'])
       const shot = screenshotInfo(shotPath)

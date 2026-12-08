@@ -1,3 +1,5 @@
 import { main } from './platform-evidence.js'
 
-process.exitCode = main(process.argv.slice(2), line => process.stdout.write(`${line}\n`))
+export function cli(argv, write) {
+  return main(argv.slice(1), line => write(`${line}\n`))
+}

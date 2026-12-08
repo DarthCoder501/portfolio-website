@@ -56,7 +56,9 @@ jobs:
             console.log(readFileSync(0, "utf8").split("\0").filter(isMutatedLogic).join(","));
           ')
           if [[ -z "$paths" ]]; then echo "N/A: no changed mutable logic"; exit 0; fi
-          npx --no-install stryker run --testFiles "tests/tooling/**/*.test.*" --mutate "$paths"
+          files="tests/tooling/**/*.test.*"
+          if [ -d tests/contracts ]; then files="$files,tests/contracts/**/*.test.ts"; fi
+          npx --no-install stryker run --testFiles "$files" --mutate "$paths"
           node --input-type=module -e 'import { countMutants, mutationExit } from "./scripts/quality/gates.js"; import report from "./reports/mutation/stryker.json" with { type: "json" }; const counts = countMutants(report); console.log(counts); process.exitCode = mutationExit(0, counts);'
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
@@ -69,9 +71,34 @@ jobs:
             !test-results/tools/**
           if-no-files-found: error
 
+  simulator:
+    name: simulator
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24.14.0'
+          cache: npm
+      - run: npm install --global npm@11.9.0
+      - run: npm ci
+      - run: npm run build
+      - run: bash scripts/quality/platform-simulator.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: evidence-simulator
+          path: reports/
+          if-no-files-found: error
+
   aggregate:
     name: evidence
-    needs: run
+    needs: [run, simulator]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -84,7 +111,7 @@ jobs:
         with:
           path: collected
       - name: Every platform job passed
-        if: needs.run.result != 'success'
+        if: needs.run.result != 'success' || needs.simulator.result != 'success'
         run: exit 1
-      - name: Required PR evidence is present for this commit
-        run: node scripts/quality/platform-cli.js verify --require pr --dir collected --sha "$(git rev-parse HEAD)"
+      - name: Required wave evidence is present for this commit
+        run: bash scripts/quality/platform-cli.sh verify --require wave --dir collected --sha "$(git rev-parse HEAD)"

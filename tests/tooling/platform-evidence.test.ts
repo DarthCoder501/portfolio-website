@@ -1,10 +1,11 @@
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { release, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, vi } from 'vitest'
-import { bootedIphone, laneProblems, lanes, main, required, simctl, verify } from '../../scripts/quality/platform-evidence.js'
+import { cli } from '../../scripts/quality/platform-cli.js'
+import { bootedIphone, laneProblems, lanes, listBooted, main, required, simulatorApi, verify } from '../../scripts/quality/platform-evidence.js'
 
 const sha = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
 const { PNG } = createRequire(import.meta.url)('playwright-core/lib/utilsBundle')
@@ -101,7 +102,7 @@ test('P03-1+ the simulator command records only a live booted Simulator with a r
   }
   const args = (change: Record<string, string> = {}) => ['simulator', ...Object.entries({ ...options, ...change }).flat()]
   const platform = Object.getOwnPropertyDescriptor(process, 'platform')!
-  const list = vi.spyOn(simctl, 'listBooted').mockReturnValue(listing)
+  const list = vi.spyOn(simulatorApi(), 'listBooted').mockReturnValue(listing)
   Object.defineProperty(process, 'platform', { value: 'darwin' })
   try {
     expect(main(args({ '--booted': join(dir, 'empty.json') }), talk().say)).toBe(1)
@@ -112,6 +113,10 @@ test('P03-1+ the simulator command records only a live booted Simulator with a r
     expect(record.simulator).toEqual({ device: 'iPhone 16', udid: 'U-2', state: 'Booted', runtime: 'iOS 18.10' })
     folder(set(), dir)
     expect(main(verifyArgs('wave', dir), talk().say)).toBe(0)
+    Object.defineProperty(process, 'platform', { value: 'linux' })
+    list.mockReturnValue({ devices: {} })
+    expect(main(verifyArgs('wave', dir), talk().say)).toBe(0)
+    Object.defineProperty(process, 'platform', { value: 'darwin' })
     list.mockReturnValue({ devices: {} })
     expect(main(verifyArgs('wave', dir), talk().say)).toBe(1)
     list.mockReturnValue(listing)
@@ -121,6 +126,13 @@ test('P03-1+ the simulator command records only a live booted Simulator with a r
     expect(main(verifyArgs('wave', dir), bad.say)).toBe(1)
     expect(bad.out.some(line => /Simulator artifacts do not match/.test(line))).toBe(true)
     writeFileSync(corrupt, good)
+    const recorded = JSON.parse(readFileSync(join(dir, 'reports/evidence/simulator-safari.json'), 'utf8'))
+    recorded.screenshot = { bytes: 1, width: 320, height: 480 }
+    writeFileSync(join(dir, 'reports/evidence/simulator-safari.json'), JSON.stringify(recorded))
+    expect(main(verifyArgs('wave', dir), talk().say)).toBe(1)
+    const tinyOut = join(dir, 'tiny-out')
+    expect(main(args({ '--screenshot': join(dir, 'tiny.png'), '--out': tinyOut }), talk().say)).toBe(1)
+    expect(existsSync(join(tinyOut, 'simulator-safari.json'))).toBe(false)
     const refuse = (argv: string[], message: RegExp) => { const t = talk(); expect(main(argv, t.say)).toBe(1); expect(t.out.at(-1)).toMatch(message) }
     refuse(args({ '--device': 'iPhone 15', '--out': join(dir, 'never') }), /booted listing is not live simctl output/)
     refuse(args({ '--screenshot': join(dir, 'missing.png') }), /ENOENT/)
@@ -145,7 +157,26 @@ test('P03-1+ matrix lanes stay distinct from Linux Chromium; workflow stays leas
   const actions = text.split('\n').map(line => line.trim()).filter(line => /^(- )?uses:/.test(line))
   expect(actions.every(line => /@[a-f0-9]{40}( #.*)?$/.test(line))).toBe(true)
   expect(text.match(/persist-credentials: false/g)).toHaveLength(actions.filter(line => line.includes('actions/checkout@')).length)
-  expect(text.match(/ref: \$\{\{ github.event.pull_request.head.sha \|\| github.sha \}\}/g)).toHaveLength(2)
+  expect(text.match(/ref: \$\{\{ github.event.pull_request.head.sha \|\| github.sha \}\}/g)).toHaveLength(3)
+  expect(text).toMatch(/runs-on: macos-latest/)
+  expect(text).toMatch(/platform-simulator\.sh/)
+  expect(text).toMatch(/--require wave/)
+})
+
+test('P03-1− screenshot bounds, non-strings, and the simctl command are enforced', () => {
+  const shotOf = (width: number, height: number) => simulator({ screenshot: { bytes: 20, width, height } })
+  expect(laneProblems(shotOf(320, 480), sha)).toEqual([])
+  expect(laneProblems(shotOf(319, 480), sha)).toEqual(['simulator-safari: screenshot not inspected'])
+  expect(laneProblems(shotOf(320, 479), sha)).toEqual(['simulator-safari: screenshot not inspected'])
+  expect(laneProblems(simulator({ screenshot: undefined }), sha)).toEqual(['simulator-safari: screenshot not inspected'])
+  expect(laneProblems({ ...set()[0], runner: { platform: 'linux', release: 1 } }, sha)).toEqual(['linux-chromium: runner release or browser version missing'])
+  const calls: unknown[] = []
+  const run = (file: string, args: readonly string[], options: { encoding: 'utf8' }) => { calls.push(file, args, options); return '{"devices":{}}' }
+  expect(listBooted(run)).toEqual({ devices: {} })
+  expect(calls).toEqual(['xcrun', ['simctl', 'list', 'devices', 'booted', '--json'], { encoding: 'utf8' }])
+  const dir = tmp(), log = talk()
+  expect(cli(['node', ...verifyArgs('wave', folder(set(), dir))], (line: string) => log.say(line.trimEnd()))).toBe(1)
+  expect(log.out.at(-1)).toBe('FAIL simulator-safari: required evidence missing')
 })
 
 test('P03-1+ verify required sets and CLI status match the evidence gate', () => {
