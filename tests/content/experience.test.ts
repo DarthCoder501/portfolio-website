@@ -2,6 +2,7 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, test } from 'vitest'
+import { awards, crews, roles } from '../../src/content/experience'
 import { createVoyageRoute } from '../../src/content/route'
 import { BountyBoard } from '../../src/sections/BountyBoard'
 
@@ -56,4 +57,20 @@ test('C02-2+ and C02-2− four awards and six crew flags are all present as text
   expect([...crews.children].map((li) => li.textContent)).toEqual(['ColorStack', 'SHPE', 'ALPFA', 'HSF', 'MLT', 'FBLA'])
   expect(awards.children[3].querySelectorAll('img, [aria-hidden]')).toHaveLength(0)
   expect(strip?.querySelector('h3')?.textContent).toBe('Recent Hauls')
+})
+
+// Stryker cannot re-evaluate module-level constants, so exercise the factories directly.
+test('C02-3 content factories return the full source records', () => {
+  expect(roles().map((r) => [r.id, `${r.employer} · ${r.role}`, r.dates, r.epithet, r.bounty, r.highlights.length])).toEqual([
+    ['sju-swe', ...SOURCE[0].slice(0, 4), 2], ['sju-ml', ...SOURCE[1].slice(0, 4), 2], ['acm', ...SOURCE[2].slice(0, 4), 2],
+    ['gdg', ...SOURCE[3].slice(0, 4), 1], ['guardian', ...SOURCE[4].slice(0, 4), 2],
+  ])
+  roles().forEach((r, i) => SOURCE[i][4].forEach((e) => expect(r.highlights.join(' ')).toContain(e)))
+  expect(awards()).toEqual([
+    { id: 'fbla-nationals', title: 'FBLA Nationals', distinction: '3rd of 30+ teams in the Technology and CS Case Competition', date: 'June 2026' },
+    { id: 'fbla-state', title: 'FBLA State', distinction: '2nd', date: 'March 2026' },
+    { id: 'databricks', title: 'Queens College Databricks Hackathon', distinction: 'First place for “The 311 Blind Spot”' },
+    { id: 'githire', title: 'GitHire', distinction: '3rd in the Headstarter AI track and Fan Favorite at St. John’s Hacks', date: 'February 2026' },
+  ])
+  expect(crews()).toEqual(['ColorStack', 'SHPE', 'ALPFA', 'HSF', 'MLT', 'FBLA'])
 })
