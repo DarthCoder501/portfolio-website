@@ -76,22 +76,30 @@ describe('C03-2+ fruit, plain label and Haki', () => {
 
 describe('C03-2− mutated project fixtures fail validation or structure', () => {
   const clone = (): ProjectRecord[] => structuredClone(projectInputs()) as ProjectRecord[]
-  const rejects = (inputs: ProjectRecord[], field: RegExp) => {
-    expect(() => defineProjectEntries(inputs)).toThrow(ContractValidationError)
-    expect(() => defineProjectEntries(inputs)).toThrow(field)
+  const rejects = (inputs: ProjectRecord[], message: RegExp, field?: string) => {
+    let caught: unknown
+    try { defineProjectEntries(inputs) } catch (error) { caught = error }
+    expect(caught).toBeInstanceOf(ContractValidationError)
+    expect((caught as ContractValidationError).message).toMatch(message)
+    if (field !== undefined) expect((caught as ContractValidationError).field).toBe(field)
   }
-  it('accepts the clean fixture', () => { expect(defineProjectEntries(projectInputs()).length).toBe(3) })
+  it('accepts the clean fixture and keeps validated record, fruit and Haki', () => {
+    const entries = defineProjectEntries(projectInputs())
+    expect(entries.map((e) => [e.record.id, e.fruit.name, e.haki.length])).toEqual([['theonerec', 'Bekutoru Bekutoru no Mi', 3], ['rotation', 'Nekusuto Nekusuto no Mi', 3], ['johnnycheck', 'Kakuchō Kakuchō no Mi', 2]])
+    expect(entries[2].record.nonAffiliation).toBe(FIXTURE[2].notice)
+  })
   it('rejects a second fruit, a non-glossary fruit, a blank plain label, wrong panel count and wrong order', () => {
     const two = clone(); (two[0].devilFruit as unknown) = [two[0].devilFruit, two[0].devilFruit]; expect(() => defineProjectEntries(two)).toThrow()
-    const canon = clone(); canon[0] = { ...canon[0], devilFruit: { name: 'Kumo Kumo no Mi', plainTech: 'x' } }; rejects(canon, /canon fruit name/)
-    const unlisted = clone(); unlisted[0] = { ...unlisted[0], devilFruit: { name: 'Zubo Zubo no Mi', plainTech: 'x' } }; rejects(unlisted, /not in glossary/)
+    const canon = clone(); canon[0] = { ...canon[0], devilFruit: { name: 'Kumo Kumo no Mi', plainTech: 'x' } }; rejects(canon, /canon fruit name/, 'fruits[0].name')
+    const unlisted = clone(); unlisted[0] = { ...unlisted[0], devilFruit: { name: 'Zubo Zubo no Mi', plainTech: 'x' } }; rejects(unlisted, /not in glossary/, 'projects[0].devilFruit.name')
     const blank = clone(); blank[1] = { ...blank[1], devilFruit: { name: 'Nekusuto Nekusuto no Mi', plainTech: ' ' } }; rejects(blank, /plainTech/)
-    rejects(clone().slice(0, 2), /expected 3 panels/)
-    rejects(clone().reverse(), /expected "theonerec"/)
+    rejects(clone().slice(0, 2), /expected 3 panels/, 'projects')
+    rejects(clone().reverse(), /expected "theonerec"/, 'projects[0].id')
   })
   it('rejects KV placed under Armament', () => {
     const kv = clone(); kv[2] = { ...kv[2], haki: { armament: ['Cloudflare Workers', 'KV'], observation: ['matching and caching layers'] } }
-    rejects(kv, /KV belongs under Observation/)
+    rejects(kv, /KV belongs under Observation/, 'projects[2].haki.armament')
+    for (const tool of ['Workers KV', 'KV']) { const m = clone(); m[2] = { ...m[2], haki: { armament: [tool], observation: ['caching'] } }; rejects(m, /KV belongs/) }
   })
   it('rendered links never nest inside a button or the flip faces', () => {
     render()

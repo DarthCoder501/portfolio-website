@@ -4,9 +4,8 @@ import { ContractValidationError, defineProjects, type ProjectRecord } from './s
 
 export const PROJECT_IDS = Object.freeze(['theonerec', 'rotation', 'johnnycheck'] as const)
 
-const NON_AFFILIATION = 'JohnnyCheck is unofficial and is not affiliated with, endorsed by or sponsored by St. John’s University, Rate My Professors or Ellucian.'
-
 export function projectInputs(): readonly ProjectRecord[] {
+  const NON_AFFILIATION = 'JohnnyCheck is unofficial and is not affiliated with, endorsed by or sponsored by St. John’s University, Rate My Professors or Ellucian.'
   return [
     {
       id: 'theonerec', title: 'TheOneRec',
@@ -45,7 +44,7 @@ export function defineProjectEntries(inputs: readonly ProjectRecord[]): readonly
   return Object.freeze(records.map((record, index) => {
     if (record.id !== PROJECT_IDS[index]) throw new ContractValidationError(`projects[${index}].id`, `expected "${PROJECT_IDS[index]}"`)
     const { fruit, haki } = validateProjectLore({ fruits: [record.devilFruit], haki: record.haki })
-    if (haki.some((group) => group.key === 'armament' && group.tools.some((tool) => /^KV\b/.test(tool)))) throw new ContractValidationError(`projects[${index}].haki.armament`, 'KV belongs under Observation')
+    if (haki.some((group) => group.key === 'armament' && group.tools.some((tool) => /\bKV\b/.test(tool)))) throw new ContractValidationError(`projects[${index}].haki.armament`, 'KV belongs under Observation')
     if (!DEVIL_FRUIT_GLOSSARY.some((entry) => entry.name === fruit.name)) throw new ContractValidationError(`projects[${index}].devilFruit.name`, 'fruit not in glossary')
     return Object.freeze({ record, fruit, haki })
   }))
