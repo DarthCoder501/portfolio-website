@@ -1,6 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
-  <path d="M4 44h56v13H4z" fill="#932c30" stroke="#142d40" stroke-width="2"/>
-  <circle cx="32" cy="29" r="23" fill="#f4d36b" stroke="#142d40" stroke-width="2"/>
-  <circle cx="32" cy="29" r="18" fill="#faf1da" stroke="#80654d"/>
+  <path d="M5 34q27 8 54 0v16q-27 10-54 0zm4 8h2m42 0h2" fill="#ad3b35" stroke="#221e23" stroke-width="2" stroke-linecap="round"/>
+  <ellipse cx="32" cy="42" rx="23" ry="8" fill="#c58b53" stroke="#221e23" stroke-width="2"/>
+  <path d="M11 40C11 5 53 5 53 40c-4 11-38 11-42 0Z" fill="#b3dcd4" stroke="#142d40" stroke-width="2"/>
+  <path d="M16 32q3-14 13-15m-8 26q11 4 22 0" fill="none" stroke="#faf1da" stroke-width="2.5" stroke-linecap="round"/>
   <path id="parked" d="M24 27h16v4H24z" fill="#80654d"/><circle cx="32" cy="29" r="3" fill="#142d40"/>
 </svg>

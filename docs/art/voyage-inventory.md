@@ -7,10 +7,12 @@
 | sunny.svg | 640×320 | 2115 | Departure, wide crop | Original vector drawing of the Thousand Sunny and Straw Hat flag, after Eiichiro Oda’s ONE PIECE designs (Shueisha / Toei Animation) |
 | sunny-phone.svg | 360×300 | 2118 | Departure, up to 32rem | Original close crop of sunny.svg, same credit |
 | chart.svg | 600×300 | 1211 | Sailing chart, all widths | Original nautical chart, aligned to the portfolio’s P04 coordinates |
-| pose-active.svg | 64×64 | 435 | Chart legend, under sail | Original Log Pose interpretation after Eiichiro Oda’s ONE PIECE design (Shueisha / Toei Animation) |
-| pose-rest.svg | 64×64 | 423 | Chart legend, at Contact | Original Log Pose interpretation after Eiichiro Oda’s ONE PIECE design (Shueisha / Toei Animation) |
+| pose-active.svg | 64×64 | 653 | Chart legend, under sail | Original Log Pose interpretation after Eiichiro Oda’s ONE PIECE design (Shueisha / Toei Animation) |
+| pose-rest.svg | 64×64 | 641 | Chart legend, at Contact | Original Log Pose interpretation after Eiichiro Oda’s ONE PIECE design (Shueisha / Toei Animation) |
 
 The [official ONE PIECE site](https://one-piece.com/) is the franchise reference. The vector artwork was drawn for this portfolio from the source brief and canon designs. SVGs scale for phone and desktop. The phone ship cut keeps the lion figurehead, flag, and sails in frame. The art is decorative and the chart legend and rest state are HTML. The legend illustrates states for the later navigation cards.
+
+Both Log Pose forms reference the wrist strap and compass dome introduced in [ONE PIECE, volume 12, chapter 105](https://one-piece.com/comics/o12/index.html).
 
 The dashed route joins Departure (circle), East Blue (diamond), Bounty Board (triangle), Grand Line (square), and Raftel (star), in order. The Contact sample pairs the highlighted star and parked needle with “Voyage complete.”
 
