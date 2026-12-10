@@ -4,7 +4,7 @@ import bootstrap from '../bootstrap/playwright.config.ts'
 export default defineConfig({
   ...bootstrap,
   testDir: '..',
-  testMatch: ['bootstrap/shell.spec.ts', 'tooling/*.spec.ts', 'visual/voyage-art.spec.ts'],
+  testMatch: ['bootstrap/shell.spec.ts', 'tooling/*.spec.ts', 'content/identity.spec.ts', 'visual/voyage-art.spec.ts'],
   use: { ...bootstrap.use, screenshot: 'only-on-failure' },
   projects: bootstrap.projects?.flatMap(project => project.name === 'iphone' ? [project] :
     [{ width: 1366, height: 768 }, { width: 1440, height: 900 }].map((viewport, index) =>
