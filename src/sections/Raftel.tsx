@@ -9,7 +9,7 @@ export function Raftel({ stop }: { readonly stop: RouteStop }) {
       style={{ paddingBlockEnd: '4rem' }}>
       <h2 id={stop.headingId}>{stop.label}</h2>
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.75rem' }}>
-        <span id="contact-address" style={{ userSelect: 'text', overflowWrap: 'anywhere' }}>{email}</span>
+        <span id="contact-address" style={{ WebkitUserSelect: 'text', userSelect: 'text', overflowWrap: 'anywhere' }}>{email}</span>
         <button id="copy-email" type="button" hidden>Copy email</button>
       </div>
       <p role="status" id="copy-feedback" style={{ minBlockSize: '3em' }} />

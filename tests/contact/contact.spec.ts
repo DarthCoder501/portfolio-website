@@ -10,7 +10,11 @@ const resources = [
 async function selectableAddress(page: Page) {
   const address = page.locator('#contact').getByText(email, { exact: true })
   await expect(address).toBeVisible()
-  await expect(address).toHaveCSS('user-select', 'text')
+  const selection = await address.evaluate(el => {
+    const style = getComputedStyle(el)
+    return style.getPropertyValue('user-select') || style.getPropertyValue('-webkit-user-select')
+  })
+  expect(selection).toBe('text')
   await expect(address).toHaveText(email)
 }
 
