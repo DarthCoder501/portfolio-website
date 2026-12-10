@@ -8,7 +8,9 @@ async function expectReadableIdentity(page: Page) {
   await expect(departure.getByText('I’m Joshua, a computer science student building machine learning systems and software people use.')).toBeVisible()
   await expect(departure.getByText('Target roles: AI/ML Engineering and Software Engineering.')).toBeVisible()
   await expect(eastBlue.getByRole('heading', { name: 'East Blue', level: 2 })).toBeVisible()
-  await expect(eastBlue.getByText(/first-generation student/)).toHaveText(
+  const education = eastBlue.getByText(/first-generation student/)
+  await expect(education).toBeVisible()
+  await expect(education).toHaveText(
     /Queens, New York.*first-generation student.*Computer Science at St. John’s University.*GPA is 3\.98.*expect to graduate in December 2027\./,
   )
   await expect(eastBlue.getByText(/TheOneRec uses natural-language queries/)).toHaveText(
