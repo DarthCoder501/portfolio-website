@@ -1,0 +1,36 @@
+[data-art-slot='voyage'] {
+  display: block;
+  margin-block: 1.5rem;
+}
+
+[data-art-slot='voyage'] img,
+.voyage-chart > img {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  border-radius: 0.75rem;
+}
+
+.voyage-chart { margin: 0 0 2rem; }
+.voyage-chart figcaption { font-weight: 700; margin-block-end: 0.5rem; }
+.voyage-chart ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 0.4rem 1.5rem;
+  padding-inline-start: 1.5rem;
+}
+
+.voyage-marker {
+  display: inline-block;
+  inline-size: 0.8em;
+  block-size: 0.8em;
+  margin-inline-end: 0.5em;
+  background: currentColor;
+}
+
+.voyage-chart li:nth-child(1) .voyage-marker { border-radius: 50%; }
+.voyage-chart li:nth-child(2) .voyage-marker { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.voyage-chart li:nth-child(3) .voyage-marker { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.voyage-chart li:nth-child(5) .voyage-marker, .voyage-marker--contact { clip-path: polygon(50% 0, 65% 32%, 100% 38%, 75% 63%, 81% 100%, 50% 81%, 19% 100%, 25% 63%, 0 38%, 35% 32%); }
+.voyage-pose dt { display: flex; align-items: center; gap: 0.5rem; font-weight: 700; }
+.voyage-pose dd { margin: 0 0 0.75rem; }
