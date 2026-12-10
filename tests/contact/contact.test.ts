@@ -72,6 +72,7 @@ it('C04-1± ships the static panel with the contact module, a hidden control and
   expect(panel.style.paddingBlockEnd).toBe('4rem')
   const address = panel.querySelector<HTMLElement>('#contact-address')!
   expect([address.style.userSelect, address.style.overflowWrap]).toEqual(['text', 'anywhere'])
+  expect(address.getAttribute('style')).toContain('-webkit-user-select:text')
   const layout = address.parentElement!.style
   expect([layout.display, layout.flexWrap, layout.alignItems, layout.gap])
     .toEqual(['flex', 'wrap', 'center', '0.75rem'])
