@@ -55,12 +55,20 @@ test('N01-2− bottom stays at rest and Contact and Map have distinct hit target
     link.href = '#intro'
     link.textContent = 'Contact fixture'
     link.style.display = 'block'
-    link.style.textAlign = 'right'
+    link.style.width = 'max-content'
+    link.style.marginLeft = 'auto'
+    document.documentElement.style.setProperty('--pose-bottom-inset', '34px')
     contact.append(link)
   })
   await page.evaluate(() => scrollTo(0, document.body.scrollHeight))
   await expect(pose).toHaveAccessibleName('Voyage complete. Open map.')
   await expect(pose.locator('.log-pose-needle')).toHaveText('●')
+  expect(await pose.evaluate(el => innerHeight - el.getBoundingClientRect().bottom)).toBeGreaterThanOrEqual(34)
+  await pose.focus()
+  await expect(pose.locator('.log-pose-description')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(pose.locator('.log-pose-description')).toBeHidden()
+  await expect(pose).toBeFocused()
   for (const link of await page.locator('#contact a, .log-pose').all()) {
     await link.click({ trial: true })
   }

@@ -85,6 +85,14 @@ it('tracks native scrolling without ResizeObserver and preserves an existing map
   const link = document.querySelector('.log-pose')!
   expect(link.getAttribute('data-island')).toBe('about')
   expect(link.getAttribute('href')).toBe('#chart')
+  link.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
+  expect(link.hasAttribute('data-dismissed')).toBe(false)
+  for (const event of ['focus', 'pointerenter']) {
+    link.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    expect(link.getAttribute('data-dismissed')).toBe('')
+    link.dispatchEvent(new Event(event))
+    expect(link.hasAttribute('data-dismissed')).toBe(false)
+  }
   session?.dispose()
   expect(document.querySelector('nav')?.id).toBe('chart')
 })

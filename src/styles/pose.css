@@ -1,16 +1,20 @@
+html:has(.log-pose) {
+  --pose-bottom-inset: env(safe-area-inset-bottom, 0px);
+}
+
 body:has(.log-pose) {
-  --pose-clearance: calc(4.25rem + env(safe-area-inset-bottom, 0px));
+  --pose-clearance: calc(4.25rem + var(--pose-bottom-inset));
   padding-block-end: var(--pose-clearance);
 }
 
 html:has(.log-pose) {
-  scroll-padding-block-end: calc(4.25rem + env(safe-area-inset-bottom, 0px));
+  scroll-padding-block-end: calc(4.25rem + var(--pose-bottom-inset));
 }
 
 .log-pose {
   position: fixed;
   inset-inline-end: calc(.5rem + env(safe-area-inset-right, 0px));
-  inset-block-end: calc(.5rem + env(safe-area-inset-bottom, 0px));
+  inset-block-end: calc(.5rem + var(--pose-bottom-inset));
   z-index: 2;
   display: grid;
   justify-items: center;
@@ -40,6 +44,6 @@ html:has(.log-pose) {
   background: inherit;
 }
 
-.log-pose:is(:focus-visible, :hover) .log-pose-description {
+.log-pose:not([data-dismissed]):is(:focus-visible, :hover) .log-pose-description {
   display: block;
 }

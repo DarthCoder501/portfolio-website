@@ -25,6 +25,12 @@ export function mount({ root, events }: EnhancementContext) {
   const description = doc.createElement('span')
   description.className = 'log-pose-description'
   link.append(needle, 'Map', description)
+  link.addEventListener('keydown', event => {
+    if (event.key === 'Escape') link.dataset.dismissed = ''
+  })
+  const resetDescription = () => { delete link.dataset.dismissed }
+  link.addEventListener('focus', resetDescription)
+  link.addEventListener('pointerenter', resetDescription)
   nav.after(link)
 
   let current: IslandId | undefined
