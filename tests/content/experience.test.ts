@@ -30,9 +30,9 @@ test('C02-1+ five posters match the source in order with bounties, epithets, dat
   const posters = [...render().querySelectorAll('[data-poster]')]
   expect(posters).toHaveLength(5)
   posters.forEach((poster, i) => {
-    const [title, dates, epithet, bounty, evidence] = SOURCE[i]
+    const [title, dates, epithet, , evidence] = SOURCE[i]
     const text = poster.textContent ?? ''
-    expect([poster.querySelector('h3')?.textContent, text.includes(dates), text.includes(epithet), poster.querySelector('data')?.textContent, text.includes('WANTED'), text.includes('DEAD OR ALIVE'), text.includes('Wanted for:')]).toEqual([title, true, true, bounty, true, true, true])
+    expect([poster.querySelector('h3')?.textContent, text.includes(dates), text.includes(epithet), poster.querySelector('data')?.textContent, text.includes('WANTED'), text.includes('DEAD OR ALIVE'), text.includes('Wanted for:')]).toEqual([title, true, true, ['30,000,000', '100,000,000', '300,000,000', '400,000,000', '1,500,000,000'][i], true, true, true])
     evidence.forEach((e) => expect(text).toContain(e))
     expect([poster.querySelector('[data-poster-portrait]')?.getAttribute('data-poster-portrait'), poster.querySelector('[data-poster-reveal]')?.getAttribute('data-poster-reveal')]).toEqual([poster.getAttribute('data-poster'), poster.getAttribute('data-poster')])
   })

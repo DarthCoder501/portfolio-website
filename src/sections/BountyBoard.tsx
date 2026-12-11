@@ -6,18 +6,18 @@ import type { RouteStop } from '../content/route'
 export function BountyBoard({ stop }: { readonly stop: RouteStop }) {
   return (
     <section id={stop.id} aria-labelledby={stop.headingId} data-island={stop.id}>
+      <link rel="stylesheet" href="/src/styles/posters.css" />
       <h2 id={stop.headingId}>{stop.label}</h2>
-      <PosterArt />
       <ol data-board="posters">
         {ROLES.map((role) => (
           <li key={role.id} data-poster={role.id}>
             <article>
               <p>WANTED</p>
-              <div data-poster-portrait={role.id} data-poster-reveal={role.id} aria-hidden="true" />
-              <h3>{role.employer} · {role.role}</h3>
+              <PosterArt id={role.id} />
               <p>{role.epithet}</p>
               <p>DEAD OR ALIVE</p>
-              <p><span aria-hidden="true">฿</span><data value={role.bounty}>{role.bounty}</data> berries</p>
+              <p>Fictional bounty · <data value={role.bounty}>{(parseFloat(role.bounty) * (role.bounty.endsWith('B') ? 1e9 : 1e6)).toLocaleString('en-US')}</data> berries</p>
+              <h3>{role.employer} · {role.role}</h3>
               <p>{role.dates}</p>
               <p>Wanted for:</p>
               <ul>{role.highlights.map((text) => <li key={text}>{text}</li>)}</ul>
