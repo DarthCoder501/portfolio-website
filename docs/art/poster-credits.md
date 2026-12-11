@@ -1,11 +1,11 @@
 # Bounty Board portraits
 
-Original vector drawings for this portfolio depict characters from Eiichiro Oda’s *One Piece*. Each row identifies the decorative portrait beside Joshua Peguero’s own experience. Both SVGs use the same paths and 200 × 146 crop.
+Original vector drawings created for this portfolio after Eiichiro Oda’s *ONE PIECE* character designs (Shueisha / Toei Animation), referencing the [official character directory](https://one-piece.com/character/). Each decorative portrait pairs with an epithet on the Bounty Board (`200×146`, aligned `-sketch.svg` and `-color.svg` layers) without implying any fictional character or rights holder held or endorsed Joshua Peguero’s real roles.
 
-| Experience hook | Character | Portrait detail |
-| --- | --- | --- |
-| sju-swe | Monkey D. Luffy | Straw hat, red band and cheek scar |
-| sju-ml | Roronoa Zoro | Cropped green hair, eye scar and three earrings |
-| acm | Nami | Orange hair framing the face |
-| gdg | Usopp | Long nose, patterned bandana and curls |
-| guardian | Sanji | Swept blond fringe and curled eyebrow |
+| Poster hook | Files (`200×146`) | Character | Epithet surface | Source and credit |
+| --- | --- | --- | --- | --- |
+| sju-swe | sju-swe-sketch.svg, sju-swe-color.svg | Monkey D. Luffy | The Scholar’s Shipwright | Original vector portrait after Eiichiro Oda’s ONE PIECE design (Shueisha / Toei Animation) |
+| sju-ml | sju-ml-sketch.svg, sju-ml-color.svg | Roronoa Zoro | The Doctor of Data | Original vector portrait after Eiichiro Oda’s ONE PIECE design (Shueisha / Toei Animation) |
+| acm | acm-sketch.svg, acm-color.svg | Nami | The Quartermaster | Original vector portrait after Eiichiro Oda’s ONE PIECE design (Shueisha / Toei Animation) |
+| gdg | gdg-sketch.svg, gdg-color.svg | Usopp | The Chapter Captain | Original vector portrait after Eiichiro Oda’s ONE PIECE design (Shueisha / Toei Animation) |
+| guardian | guardian-sketch.svg, guardian-color.svg | Sanji | The Risk Classifier | Original vector portrait after Eiichiro Oda’s ONE PIECE design (Shueisha / Toei Animation) |

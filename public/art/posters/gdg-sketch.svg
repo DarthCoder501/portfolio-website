@@ -6,7 +6,7 @@
 <path fill="none" d="M75 81 q7 -7 15 -2 m21 0 q9 -7 16 -2 M99 78 l-4 12 7 1"/>
 <path d="M84 79 v3 m35 -5 v3"/>
 <path fill="#eee1c4" d="M56 92 Q39 91 47 75 Q34 60 49 51 Q45 36 63 37 Q77 16 91 31 Q110 17 127 34 Q147 30 150 48 Q166 56 152 70 Q163 86 145 93 L132 65 67 63Z"/>
-<path fill="#eee1c4" d="M52 58 Q65 13 114 25 Q140 29 146 58 Q100 43 52 66Z"/><path d="M76 33 l8 19 m14 -23 5 19 m15 -16 3 17" fill="none"/>
-<path fill="none" d="M98 77 L57 87 Q47 91 58 93 L102 89"/>
+<path fill="#eee1c4" d="M52 58 Q65 13 114 25 Q140 29 146 58 Q100 43 52 66Z"/><path d="M76 33 l8 19 m14 -23 5 19 m15 -16 3 17" fill="none"/><path fill="#eee1c4" d="M98 78 L56 87 Q46 90 57 93 L102 89"/>
+<path fill="none" d="M75 72 q8 -5 14 -1 m22 0 q8 -5 14 0"/>
 <path fill="none" d="M86 99 Q104 118 122 96Z"/>
 </g></svg>
