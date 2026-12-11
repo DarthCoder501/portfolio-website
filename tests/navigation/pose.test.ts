@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest'
 import { mount } from '../../src/navigation/pose'
 import { createVoyageEvents } from '../../src/enhance/registry'
