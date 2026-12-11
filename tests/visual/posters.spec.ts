@@ -11,6 +11,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await expect(images).toHaveCount(2)
       for (const image of await images.all()) await expect(image).toHaveJSProperty('naturalWidth', 200)
       expect(await images.first().boundingBox()).toEqual(await images.last().boundingBox())
+      const singleLine = await card.getByText('WANTED', { exact: true }).evaluate(el =>
+        el.clientHeight <= Math.ceil(parseFloat(getComputedStyle(el).lineHeight)))
+      expect(singleLine).toBe(true)
       await expect(card.getByRole('heading')).toBeVisible()
     }
     await expect(cards.last().locator('data')).toHaveText('1,500,000,000')

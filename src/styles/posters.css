@@ -6,6 +6,7 @@
   list-style: none;
 }
 [data-poster] article {
+  container-type: inline-size;
   background: #f1e4c8;
   color: #30271f;
   border: double 5px #77654a;
@@ -14,7 +15,7 @@
 }
 [data-poster] article > p { margin: .45em 0; }
 [data-poster] article > p:first-child {
-  font: bold clamp(2rem, 5vw, 3.4rem)/1 Georgia, serif;
+  font: bold min(18cqi, 3.4rem)/1 Georgia, serif;
   text-align: center;
   letter-spacing: .06em;
 }
