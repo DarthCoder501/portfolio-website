@@ -23,6 +23,7 @@ test('V03-1− missing artwork at double text scale retains facts', async ({ pag
   await page.setViewportSize({ width: 640, height: 800 })
   await page.goto('/')
   await page.locator('html').evaluate(el => { el.style.zoom = '2' })
+  await expect(page.locator('[data-poster]')).toHaveCount(5)
   for (const card of await page.locator('[data-poster]').all()) {
     await expect(card.getByRole('img')).toHaveCount(0)
     await expect(card.getByText('WANTED', { exact: true })).toHaveCount(1)

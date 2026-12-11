@@ -16,7 +16,7 @@ export function BountyBoard({ stop }: { readonly stop: RouteStop }) {
               <PosterArt id={role.id} />
               <p>{role.epithet}</p>
               <p>DEAD OR ALIVE</p>
-              <p>Fictional bounty · <data value={role.bounty}>{(parseFloat(role.bounty) * (role.bounty.endsWith('B') ? 1e9 : 1e6)).toLocaleString('en-US')}</data> berries</p>
+              <p>Fictional bounty · <span aria-hidden="true">฿</span><data value={role.bounty}>{(parseFloat(role.bounty) * (role.bounty.endsWith('B') ? 1e9 : 1e6)).toLocaleString('en-US')}</data> berries</p>
               <h3>{role.employer} · {role.role}</h3>
               <p>{role.dates}</p>
               <p>Wanted for:</p>
