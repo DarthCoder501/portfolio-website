@@ -49,19 +49,7 @@ jobs:
         shell: bash
         env:
           MUTATION_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: |
-          paths=$(git diff --name-only --diff-filter=ACMR -z "$MUTATION_BASE"...HEAD | node --input-type=module -e '
-            import { readFileSync } from "node:fs";
-            import { isMutatedLogic } from "./scripts/quality/gates.js";
-            console.log(readFileSync(0, "utf8").split("\0").filter(isMutatedLogic).join(","));
-          ')
-          if [[ -z "$paths" ]]; then echo "N/A: no changed mutable logic"; exit 0; fi
-          files="tests/tooling/**/*.test.*"
-          if [ -d tests/contracts ]; then files="$files,tests/contracts/**/*.test.ts"; fi
-          if [ -d tests/content ]; then files="$files,tests/content/**/*.test.ts"; fi
-          if [ -d tests/shell ]; then files="$files,tests/shell/**/*.test.*"; fi
-          npx --no-install stryker run --testFiles "$files" --mutate "$paths"
-          node --input-type=module -e 'import { countMutants, mutationExit } from "./scripts/quality/gates.js"; import report from "./reports/mutation/stryker.json" with { type: "json" }; const counts = countMutants(report); console.log(counts); process.exitCode = mutationExit(0, counts);'
+        run: npm run mutate:changed -- --base "$MUTATION_BASE"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
