@@ -65,3 +65,26 @@ it('preserves fallback navigation on missing markup', () => {
   expect(() => mount(ctx)).toThrow('Missing voyage heading: intro-heading')
   expect(document.querySelector('nav')?.hasAttribute('id')).toBe(false)
 })
+
+it('tracks native scrolling without ResizeObserver and preserves an existing map target', () => {
+  const ids = ['intro', 'about', 'experience', 'projects', 'contact']
+  document.body.innerHTML = '<header><nav id="chart" aria-label="Voyage route"></nav></header>'
+    + ids.map(id => `<h2 id="${id}-heading"></h2>`).join('')
+  vi.stubGlobal('ResizeObserver', undefined)
+  vi.stubGlobal('scrollY', 0)
+  vi.stubGlobal('innerHeight', 600)
+  vi.spyOn(document.documentElement, 'scrollHeight', 'get').mockReturnValue(3000)
+  for (const [index, el] of [...document.querySelectorAll('h2')].entries()) {
+    vi.spyOn(el, 'getBoundingClientRect').mockReturnValue({ top: index * 200 } as DOMRect)
+  }
+  const listen = vi.spyOn(window, 'addEventListener')
+  const session = mount({ root: document, key: 'nav', events: createVoyageEvents() })
+  expect(listen).toHaveBeenCalledWith('scroll', expect.any(Function), { passive: true })
+  vi.stubGlobal('scrollY', 500)
+  window.dispatchEvent(new Event('scroll'))
+  const link = document.querySelector('.log-pose')!
+  expect(link.getAttribute('data-island')).toBe('about')
+  expect(link.getAttribute('href')).toBe('#chart')
+  session?.dispose()
+  expect(document.querySelector('nav')?.id).toBe('chart')
+})
