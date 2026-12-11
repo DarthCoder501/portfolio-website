@@ -40,13 +40,13 @@ export function mount({ root, events }: EnhancementContext) {
     needle.style.transform = state.degrees === null ? '' : `rotate(${state.degrees}deg)`
     events.emit('island:change', { islandId: id })
   }
-  const observer = new ResizeObserver(update)
-  observer.observe(doc.body)
+  const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(update)
+  observer?.observe(doc.body)
   window.addEventListener('scroll', update, { passive: true })
   window.addEventListener('resize', update)
   update()
   return { dispose() {
-    observer.disconnect()
+    observer?.disconnect()
     window.removeEventListener('scroll', update)
     window.removeEventListener('resize', update)
     link.remove()
