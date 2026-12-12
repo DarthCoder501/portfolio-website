@@ -1,0 +1,28 @@
+.ink-toggle {
+  margin-block-start: .5rem;
+  min-height: 44px;
+}
+.ink-toggle[aria-pressed="true"] {
+  background: #30271f;
+  color: #f1e4c8;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ink-toggle { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-ink="sketch"]:not([data-ink-pointer]) [data-poster-reveal] {
+    visibility: hidden;
+  }
+  [data-ink="sketch"][data-ink-pointer] [data-poster-reveal] {
+    clip-path: circle(3.5rem at var(--ink-x) var(--ink-y));
+  }
+  @supports (mask-image: radial-gradient(black, transparent)) {
+    [data-ink="sketch"][data-ink-pointer] [data-poster-reveal] {
+      clip-path: none;
+      mask-image:
+        radial-gradient(ellipse 3.7rem 2.9rem at var(--ink-x) var(--ink-y), black 92%, transparent),
+        radial-gradient(ellipse 1.6rem 1.5rem at calc(var(--ink-x) + 2.6rem) calc(var(--ink-y) - .7rem), black 91%, transparent),
+        radial-gradient(ellipse 1.4rem 1.7rem at calc(var(--ink-x) - 1.7rem) calc(var(--ink-y) + 1.7rem), black 91%, transparent);
+    }
+  }
+}
