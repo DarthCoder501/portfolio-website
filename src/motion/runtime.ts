@@ -89,7 +89,10 @@ export function createMotionRuntime(options: MotionRuntimeOptions = {}): MotionR
   }
 
   const cleanup = (dispose: (() => void) | void) => {
+    const wasSettling = settling
+    settling = true
     try { (dispose ?? noop)() } catch { /* silent cleanup */ }
+    settling = wasSettling
   }
 
   const stopEntry = (entry: ManagedEffect) => {
@@ -100,9 +103,7 @@ export function createMotionRuntime(options: MotionRuntimeOptions = {}): MotionR
     run.frames.clear()
     for (const id of run.timers) clock.clearTimeout(id)
     run.timers.clear()
-    settling = true
     cleanup(run.teardown)
-    settling = false
   }
 
   const canStart = (entry: ManagedEffect): boolean => {

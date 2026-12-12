@@ -159,6 +159,18 @@ describe('M01-1+ · Shared motion lifecycle, single active emphasis and clean te
     runtime.dispose()
   })
 
+  it('keeps the replacement active during late cleanup from the interrupted initializer', () => {
+    const runtime = createMotionRuntime()
+    const third = runtime.register({ id: 'third', start: vi.fn() })
+    const second = runtime.register({ id: 'second', start: vi.fn() })
+    runtime.register({ id: 'first', start() {
+      second.setVisible(true)
+      return () => third.setVisible(true)
+    } }, { visible: true })
+    expect(runtime.getActiveEffectId()).toBe('second')
+    runtime.dispose()
+  })
+
   it('rechecks eligibility when outgoing cleanup disposes the runtime', () => {
     const runtime = createMotionRuntime()
     const next = vi.fn()
