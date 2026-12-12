@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 const portrait = (page: Page, id = 'sju-swe') => page.locator(`[data-poster-portrait="${id}"]`)
 const button = (page: Page, id = 'sju-swe') => page.locator(`[data-poster="${id}"]`).getByRole('button', { name: /Color portrait/ })
 
-test('M04-1+ · local mask, deliberate tap and keyboard toggle, and exact Wanted for text', async ({ page }, info) => {
+test('M04-1+ · local mask, deliberate tap and keyboard toggle, and exact Wanted for text', async ({ page, browserName }, info) => {
   await page.goto('/#experience')
   const first = portrait(page)
   const second = portrait(page, 'sju-ml')
@@ -27,13 +27,13 @@ test('M04-1+ · local mask, deliberate tap and keyboard toggle, and exact Wanted
   await expect(button(page)).toHaveAttribute('aria-pressed', 'true')
   const secondColor = second.locator('[data-poster-reveal]')
   await expect(secondColor).toHaveCSS('visibility', 'hidden')
-  await button(page).focus()
+  const tab = browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab'
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme })
-    await page.keyboard.press('Tab')
+    await button(page).focus()
+    await page.keyboard.press(tab)
     await expect(button(page, 'sju-ml')).toBeFocused()
     await expect(button(page, 'sju-ml')).toHaveCSS('outline-color', 'rgb(48, 39, 31)')
-    await page.keyboard.press('Shift+Tab')
   }
   await button(page, 'sju-ml').press('Space')
   await expect(secondColor).toHaveCSS('mask-image', 'none')
