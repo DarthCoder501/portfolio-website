@@ -1,5 +1,6 @@
 @import './tokens.css';
 @import './typography.css';
+@import './motion-preferences.css';
 
 :root {
   color: var(--chart-ink);
