@@ -55,9 +55,12 @@ export interface MotionRuntime {
 interface ManagedEffect {
   readonly def: MotionEffectDefinition
   visible: boolean
-  running: boolean
   failed: boolean
   disposed: boolean
+}
+
+interface Activation {
+  readonly entry: ManagedEffect
   teardown?: () => void
   readonly frames: Set<number>
   readonly timers: Set<number>
@@ -74,7 +77,8 @@ export function createMotionRuntime(options: MotionRuntimeOptions = {}): MotionR
   const preferences = options.preferences ?? createMediaQueryPreference()
   const visibility = options.visibility ?? createDocumentVisibility()
   const clock = options.clock ?? createBrowserClock()
-  let active: ManagedEffect | null = null
+  let active: Activation | null = null
+  let settling = false
   let disposed = false
 
   syncMotionAttribute(options.root, preferences.isReduced())
@@ -84,80 +88,96 @@ export function createMotionRuntime(options: MotionRuntimeOptions = {}): MotionR
     try { (entry.def.fallback ?? noop)(reason) } catch { /* keep runtime alive */ }
   }
 
-  const stopEntry = (entry: ManagedEffect) => {
-    if (!entry.running) return
-    entry.running = false
-    active = null
-    for (const id of entry.frames) clock.cancelAnimationFrame(id)
-    entry.frames.clear()
-    for (const id of entry.timers) clock.clearTimeout(id)
-    entry.timers.clear()
-    const teardown = entry.teardown
-    entry.teardown = undefined
-    try { (teardown ?? noop)() } catch { /* silent cleanup */ }
+  const cleanup = (dispose: (() => void) | void) => {
+    try { (dispose ?? noop)() } catch { /* silent cleanup */ }
   }
 
-  const startEntry = (entry: ManagedEffect): boolean => {
-    if (entry.running) return true
-    if (disposed || entry.disposed || entry.failed || !entry.visible || visibility.isHidden()) return false
+  const stopEntry = (entry: ManagedEffect) => {
+    const run = active
+    if (run?.entry !== entry) return
+    active = null
+    for (const id of run.frames) clock.cancelAnimationFrame(id)
+    run.frames.clear()
+    for (const id of run.timers) clock.clearTimeout(id)
+    run.timers.clear()
+    settling = true
+    cleanup(run.teardown)
+    settling = false
+  }
+
+  const canStart = (entry: ManagedEffect): boolean => {
+    if (settling || disposed || entry.disposed || entry.failed || !entry.visible || visibility.isHidden()) return false
     if (preferences.isReduced() && !entry.def.allowReducedMotion) {
       runFallback(entry, 'reduced-motion')
       return false
     }
-    if (active) stopEntry(active)
-    entry.running = true
-    active = entry
+    return true
+  }
+
+  const startEntry = (entry: ManagedEffect): boolean => {
+    if (active?.entry === entry) return true
+    if (!canStart(entry)) return false
+    if (active) {
+      stopEntry(active.entry)
+      // Outgoing cleanup can change visibility, preferences or dispose the runtime.
+      if (!canStart(entry)) return false
+    }
+    const run: Activation = { entry, frames: new Set(), timers: new Set() }
+    active = run
+
+    const fail = (reason: FallbackReason) => {
+      if (active !== run) return
+      entry.failed = true
+      stopEntry(entry)
+      runFallback(entry, reason)
+    }
 
     const ctx: EffectContext = {
       id: entry.def.id,
       islandId: entry.def.islandId,
       clock,
       scheduleFrame(cb) {
-        if (!entry.running) return () => {}
-        const id = clock.requestAnimationFrame((ts) => { entry.frames.delete(id); cb(ts) })
-        entry.frames.add(id)
-        return () => { if (entry.frames.delete(id)) clock.cancelAnimationFrame(id) }
+        if (active !== run) return noop
+        const id = clock.requestAnimationFrame((ts) => { run.frames.delete(id); cb(ts) })
+        run.frames.add(id)
+        return () => { if (run.frames.delete(id)) clock.cancelAnimationFrame(id) }
       },
       scheduleTimeout(cb, ms) {
-        if (!entry.running) return () => {}
-        const id = clock.setTimeout(() => { entry.timers.delete(id); cb() }, ms)
-        entry.timers.add(id)
-        return () => { if (entry.timers.delete(id)) clock.clearTimeout(id) }
+        if (active !== run) return noop
+        const id = clock.setTimeout(() => { run.timers.delete(id); cb() }, ms)
+        run.timers.add(id)
+        return () => { if (run.timers.delete(id)) clock.clearTimeout(id) }
       },
-      reportContextLoss() {
-        if (entry.failed) return
-        entry.failed = true
-        stopEntry(entry)
-        runFallback(entry, 'context-loss')
-      },
+      reportContextLoss: () => fail('context-loss'),
     }
 
     try {
-      const cleanup = entry.def.start(ctx)
-      if (!entry.running) return false
-      entry.teardown = cleanup ?? undefined
+      const dispose = entry.def.start(ctx)
+      if (active !== run) {
+        cleanup(dispose)
+        return false
+      }
+      run.teardown = dispose ?? undefined
       return true
     } catch {
-      entry.failed = true
-      stopEntry(entry)
-      runFallback(entry, 'init-error')
+      fail('init-error')
       return false
     }
   }
 
-  const cancel = () => { if (active) stopEntry(active) }
+  const cancel = () => { if (active) stopEntry(active.entry) }
   const offPref = preferences.subscribe((reduced) => {
     syncMotionAttribute(options.root, reduced)
     events.emit('motion:change', { reduced })
-    if (reduced && active && !active.def.allowReducedMotion) {
-      const stopped = active
+    if (reduced && active && !active.entry.def.allowReducedMotion) {
+      const stopped = active.entry
       stopEntry(stopped)
       runFallback(stopped, 'reduced-motion')
     }
   })
   const offVis = visibility.subscribe((hidden) => {
     events.emit('visibility:change', { hidden })
-    if (hidden && active) stopEntry(active)
+    if (hidden && active) stopEntry(active.entry)
   })
   const offRoute = events.on('route:select', cancel)
   const offCancel = events.on('effect:cancel', cancel)
@@ -165,11 +185,10 @@ export function createMotionRuntime(options: MotionRuntimeOptions = {}): MotionR
   return {
     isReducedMotion: () => preferences.isReduced(),
     isPageHidden: () => visibility.isHidden(),
-    getActiveEffectId: () => active?.def.id ?? null,
+    getActiveEffectId: () => active?.entry.def.id ?? null,
     register(def, regOptions) {
       const entry: ManagedEffect = {
-        def, visible: Boolean(regOptions?.visible), running: false, failed: false, disposed: false,
-        frames: new Set(), timers: new Set(),
+        def, visible: Boolean(regOptions?.visible), failed: false, disposed: false,
       }
       startEntry(entry)
       return {
@@ -186,7 +205,7 @@ export function createMotionRuntime(options: MotionRuntimeOptions = {}): MotionR
     cancel,
     dispose() {
       disposed = true
-      if (active) stopEntry(active)
+      if (active) stopEntry(active.entry)
       offPref(); offVis(); offRoute(); offCancel()
       if (!options.preferences) preferences.dispose()
       if (!options.visibility) visibility.dispose()

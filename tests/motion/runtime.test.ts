@@ -94,6 +94,11 @@ describe('M01-1+ · Shared motion lifecycle, single active emphasis and clean te
     idle.cancel('skip'); expect(runtime.getActiveEffectId()).toBe('departure')
     first.cancel('skip')
     expect(testClock.cancelledFrames()).toBe(1); expect(testClock.cancelledTimers()).toBe(1)
+    first.setVisible(true)
+    first.setVisible(false)
+    expect(trace.at(-1)).toBe('stop:departure')
+    expect(runtime.getActiveEffectId()).toBeNull()
+    first.setVisible(true)
     expect(first.activate()).toBe(true)
 
     const second = runtime.register({
@@ -140,6 +145,30 @@ describe('M01-1+ · Shared motion lifecycle, single active emphasis and clean te
     second.setVisible(true); expect(second.activate()).toBe(false)
   })
 
+  it('settles the outgoing effect before accepting the next activation', () => {
+    const runtime = createMotionRuntime()
+    const trace: string[] = []
+    const third = runtime.register({ id: 'third', start() { trace.push('third') } })
+    runtime.register({ id: 'first', start: () => () => {
+      third.setVisible(true)
+      trace.push('settled')
+    } }, { visible: true })
+    runtime.register({ id: 'second', start() { trace.push('second') } }, { visible: true })
+    expect(trace).toEqual(['settled', 'second'])
+    expect(runtime.getActiveEffectId()).toBe('second')
+    runtime.dispose()
+  })
+
+  it('rechecks eligibility when outgoing cleanup disposes the runtime', () => {
+    const runtime = createMotionRuntime()
+    const next = vi.fn()
+    const second = runtime.register({ id: 'second', start: next }, { visible: true })
+    runtime.register({ id: 'first', start: () => runtime.dispose }, { visible: true })
+    expect(second.activate()).toBe(false)
+    expect(next).toHaveBeenCalledTimes(1)
+    expect(runtime.getActiveEffectId()).toBeNull()
+  })
+
   it('adapts media query, document visibility, browser clock, and registry mount cleanly', async () => {
     expect(getReducedMotionQuery()).toBe('(prefers-reduced-motion: reduce)')
     let mqlListener: ((e: { matches: boolean }) => void) | undefined
@@ -149,6 +178,7 @@ describe('M01-1+ · Shared motion lifecycle, single active emphasis and clean te
     vi.stubGlobal('matchMedia', vi.fn((q: string) => { expect(q).toBe('(prefers-reduced-motion: reduce)'); return mql }))
 
     const pref = createMediaQueryPreference()
+    expect(addMql).toHaveBeenCalledTimes(1)
     expect(addMql).toHaveBeenCalledWith('change', expect.any(Function))
     const seenPref: boolean[] = []; const offPref = pref.subscribe((v) => seenPref.push(v))
     mqlListener?.({ matches: false }); mqlListener?.({ matches: true }); mqlListener?.({ matches: true })
@@ -187,6 +217,43 @@ describe('M01-1+ · Shared motion lifecycle, single active emphasis and clean te
 })
 
 describe('M01-1− · Cold reduced-motion, context loss, thrown init, rapid hide/show and silence', () => {
+  it('ignores stale context loss and scheduled work after the same effect restarts', () => {
+    const clock = createTestClock()
+    const runtime = createMotionRuntime({ clock: clock.clock })
+    const contexts: EffectContext[] = []
+    const fallback = vi.fn()
+    const handle = runtime.register({ id: 'canvas', fallback, start(ctx) { contexts.push(ctx) } }, { visible: true })
+    const cancelFrame = contexts[0].scheduleFrame(vi.fn())
+    const cancelTimer = contexts[0].scheduleTimeout(vi.fn(), 10)
+    handle.setVisible(false)
+    cancelFrame()
+    cancelTimer()
+    expect(clock.cancelledFrames()).toBe(1)
+    expect(clock.cancelledTimers()).toBe(1)
+    handle.setVisible(true)
+    contexts[0].scheduleFrame(vi.fn())
+    contexts[0].scheduleTimeout(vi.fn(), 10)
+    contexts[0].reportContextLoss()
+    expect(runtime.getActiveEffectId()).toBe('canvas')
+    expect(fallback).not.toHaveBeenCalled()
+    expect(clock.pendingFrames()).toBe(0)
+    expect(clock.pendingTimers()).toBe(0)
+    runtime.dispose()
+  })
+
+  it('reports only context loss when the interrupted initializer also throws', () => {
+    const runtime = createMotionRuntime()
+    const fallback = vi.fn()
+    const effect = runtime.register({ id: 'canvas', fallback, start(ctx) {
+      ctx.reportContextLoss()
+      throw new Error('context lost during setup')
+    } })
+    effect.setVisible(true)
+    expect(effect.activate()).toBe(false)
+    expect(fallback.mock.calls).toEqual([['context-loss']])
+    runtime.dispose()
+  })
+
   it('creates no spatial loop on cold reduced-motion visit and recovers locally from init/context failures', () => {
     const testClock = createTestClock()
     const prefSig = createManualSignal(true); const visSig = createManualSignal(false)
@@ -207,7 +274,8 @@ describe('M01-1− · Cold reduced-motion, context loss, thrown init, rapid hide
       start(ctx) { ctx.scheduleFrame(() => {}); ctx.scheduleTimeout(() => {}, 50); throw new Error('boom') },
       fallback(r) { initFallbacks.push(r); throw new Error('fallback-boom') },
     }, { visible: true })
-    const syncLoss = runtime.register({ id: 'sync-loss', start(ctx) { ctx.reportContextLoss() } }, { visible: true })
+    const syncCleanup = vi.fn()
+    const syncLoss = runtime.register({ id: 'sync-loss', start(ctx) { ctx.reportContextLoss(); return syncCleanup } }, { visible: true })
     visSig.set(false)
     expect(broken.activate()).toBe(false)
     expect(broken.activate()).toBe(false)
@@ -215,6 +283,7 @@ describe('M01-1− · Cold reduced-motion, context loss, thrown init, rapid hide
     expect(testClock.pendingFrames()).toBe(0); expect(testClock.pendingTimers()).toBe(0)
 
     expect(syncLoss.activate()).toBe(false)
+    expect(syncCleanup).toHaveBeenCalledTimes(1)
     expect(runtime.getActiveEffectId()).toBeNull(); expect(syncLoss.activate()).toBe(false)
 
     let captured: EffectContext | undefined; const lossFallbacks: string[] = []
