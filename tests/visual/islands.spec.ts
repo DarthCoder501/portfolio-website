@@ -13,7 +13,6 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme })
     await page.goto('/')
     const posters = page.locator('#experience [data-poster-portrait]')
-    await expect(posters).toHaveCount(5)
     const art = ['sju-swe', 'sju-ml', 'acm', 'gdg', 'guardian'].map(id => posters.locator(`img[src$="/${id}-sketch.svg"]`))
     art.push(page.locator('#intro picture[data-art-slot="voyage"] img'))
     for (const [stop, name] of stops) {
@@ -22,7 +21,6 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await expect(portrait).toHaveCSS('background-image', new RegExp(`/islands/${name}\\.svg`))
       expect((await page.request.get(`/art/islands/${name}.svg`)).ok()).toBe(true)
       art.push(page.locator(`#${stop} .island-hat`))
-      await expect(page.locator(`#${stop} .island-hat`)).toHaveCSS('pointer-events', 'none')
     }
     for (const image of art) {
       await image.scrollIntoViewIfNeeded()
@@ -30,6 +28,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     }
     const cards = page.locator('[data-project]')
     await expect(cards).toHaveCount(3)
+    expect(await page.locator('[data-fruit-name]').last().evaluate(async el => (await document.fonts.load(getComputedStyle(el).font, 'Kakuchō')).some(face => face.family === 'Kaisei Decol'))).toBe(true)
     for (const [index, [title, fruit, tech]] of pairs.entries()) {
       const card = cards.nth(index)
       await expect(card.getByRole('heading', { name: title })).toBeVisible()
@@ -41,8 +40,6 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await expect(card.getByText('Kenbunshoku / Observation Haki')).toBeVisible()
     }
     await expect(page.locator('#contact-address')).toBeVisible()
-    await expect(page.locator('#copy-email')).toBeVisible()
-    await page.locator('#projects').scrollIntoViewIfNeeded()
     expect((await new AxeBuilder({ page }).include('#projects').include('#contact').withRules(['color-contrast']).analyze()).violations).toEqual([])
     for (const [name, selector] of [['crew', '.island-portrait'], ['project', '[data-project]'], ['contact', '#contact']]) {
       for (const [index, element] of (await page.locator(selector).all()).entries()) {
@@ -68,11 +65,16 @@ test('V04-1− narrow art failure leaves links, fruit explanations and selectabl
     expect(await target.evaluate((el, point) => el.contains(document.elementFromPoint(point.x + 8, point.y + 8)), { x, y })).toBe(true)
     await hat.evaluate(el => el.removeAttribute('style'))
   }
-  for (const link of await page.getByRole('link', { name: 'Repository' }).all()) await link.click({ trial: true })
-  for (const [, , tech] of pairs) await expect(page.getByText(tech, { exact: true })).toBeVisible()
+  for (const link of await page.locator('[data-project-links] a, #contact li a').all()) await link.click({ trial: true })
+  for (const [index, [, fruit, tech]] of pairs.entries()) {
+    const card = page.locator('[data-project]').nth(index)
+    await expect(card.locator('[data-fruit-name]:visible')).toHaveText(fruit)
+    await expect(card.locator('[data-fruit-name] + [data-fruit-tech]:visible')).toHaveText(tech)
+  }
   await page.getByRole('button', { name: 'Copy email' }).click()
   await expect(page.locator('#copy-feedback')).toHaveText('Select the email address and choose Copy.')
-  expect(await page.locator('#contact-address').evaluate(el =>
-    getComputedStyle(el).userSelect || getComputedStyle(el).webkitUserSelect)).toBe('text')
+  const email = page.locator('#contact-address')
+  await email.click({ trial: true })
+  expect(await email.evaluate(el => getComputedStyle(el).userSelect || getComputedStyle(el).webkitUserSelect)).toBe('text')
   expect(await page.locator('html').evaluate(el => el.scrollWidth)).toBe(320)
 })

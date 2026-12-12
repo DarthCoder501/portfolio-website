@@ -12,4 +12,4 @@ Original vector drawings after Eiichiro Oda’s ONE PIECE designs (Shueisha / To
 | `straw-hat.svg` (96 × 64) | Each island | [Luffy’s straw hat](https://one-piece.com/character/luffy/index.html) |
 | `devil-fruit.svg` (96 × 96) | Each project reverse | Original swirled Devil Fruit motif inspired by ONE PIECE |
 
-The other [five crew portraits](poster-credits.md) appear on the Bounty Board. The [Thousand Sunny](voyage-inventory.md) appears on Departure.
+Project fruit names use the locally hosted [Kaisei Decol](https://github.com/Font-Kai/Kaisei) font, by the Kaisei Project Authors, under the [SIL Open Font License](../../public/art/islands/kaisei-decol-ofl.txt). The other [five crew portraits](poster-credits.md) appear on the Bounty Board. The [Thousand Sunny](voyage-inventory.md) appears on Departure.
