@@ -13,7 +13,7 @@ const fixture = (count = 3, supported = true, reduced = false) => {
     `<li><article data-project><h3>${name}</h3><a href="#link">Link</a></article></li>`).join('')}</ol>`
   const list = document.querySelector('ol')!
   const finish: Array<() => void> = []
-  list.getAnimations = () => [{ transitionProperty: 'opacity', finished: new Promise(() => {}) }, { transitionProperty: '--cylinder-angle',
+  list.getAnimations = () => [{ transitionProperty: 'opacity', finished: new Promise(() => {}) } as unknown as Animation, { transitionProperty: '--cylinder-angle',
     finished: new Promise<void>(resolve => finish.push(resolve)) } as unknown as Animation]
   return { handle: mountFixture(), list, finish }
 }
