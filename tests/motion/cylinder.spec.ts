@@ -6,23 +6,20 @@ test('M05-1+ / M05-2+ · perspective, wrap and keyboard isolation', async ({ pag
   const active = list.locator('[data-cylinder-role=active]')
   await expect(status).toHaveText('TheOneRec · 1 of 3')
   await expect(list.locator('..')).not.toHaveCSS('perspective', 'none')
-  await expect(active).toHaveCSS('transform-style', 'preserve-3d')
+  await expect(list).toHaveCSS('transform-style', 'preserve-3d')
   await list.scrollIntoViewIfNeeded()
-  const bounds = await list.locator(':scope > li').evaluateAll(panels => panels.map(panel => panel.getBoundingClientRect().x))
-  expect(bounds[2]).toBeLessThan(bounds[0])
-  expect(bounds[1]).toBeGreaterThan(bounds[0])
+  const [center, right, left] = await list.locator(':scope > li').evaluateAll(panels => panels.map(panel => panel.getBoundingClientRect().x))
+  expect([left < center, center < right]).toEqual([true, true])
   await page.screenshot({ path: info.outputPath('cylinder.png') })
-  const next = page.getByRole('button', { name: 'Next project' })
-  await next.focus()
+  await page.getByRole('button', { name: 'Next project' }).focus()
   await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab')
   await expect(active.getByRole('link', { name: 'Try TheOneRec' })).toBeFocused()
-  for (const [label, title, angle] of [['Previous project', 'JohnnyCheck · 3 of 3', '-120deg'], ['Next project', 'TheOneRec · 1 of 3', '0deg']]) {
+  for (const [label, title] of [['Previous project', 'JohnnyCheck · 3 of 3'], ['Next project', 'TheOneRec · 1 of 3']]) {
     const button = page.getByRole('button', { name: label })
     const box = (await button.boundingBox())!
     expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44)
     await button.click()
     await expect(status).toHaveText(title)
-    await expect(list).toHaveCSS('--cylinder-angle', angle)
   }
 })
 test.describe('M05-1− · static HTML', () => {

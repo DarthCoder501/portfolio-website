@@ -9,8 +9,7 @@ interface RotateOptions {
 }
 type RotateTo = (index: number, options?: RotateOptions) => void
 const controllers = new WeakMap<Element, { rotateTo: RotateTo }>()
-// Selection changes bubble from the list as 'cylinder:selection-change'.
-export const getProjectCylinder = (list: Element) => controllers.get(list)
+export function getProjectCylinder(list: Element) { return controllers.get(list) }
 export function mount(ctx: EnhancementContext): EnhancementHandle | undefined {
   const list = ctx.root.querySelector<HTMLOListElement>('[data-project-list]')
   if (!list || controllers.has(list) || !list.getAnimations || !globalThis.CSS?.supports('rotate: calc(sin(0deg) * 1deg)')) return
@@ -25,8 +24,7 @@ export function mount(ctx: EnhancementContext): EnhancementHandle | undefined {
   const [previous, next] = ['Previous', 'Next'].map(text => {
     const button = doc.createElement('button')
     button.type = 'button'
-    button.setAttribute('aria-label', `${text} project`)
-    button.textContent = text
+    button.textContent = `${text} project`
     return button
   })
   stage.dataset.cylinderStage = ''
@@ -40,7 +38,6 @@ export function mount(ctx: EnhancementContext): EnhancementHandle | undefined {
   let pending: (() => void) | undefined
   const render = () => {
     const { index, angle } = selection
-    if (articles.some((article, i) => i !== index && article.contains(doc.activeElement))) next.focus({ preventScroll: true })
     list.style.setProperty('--cylinder-angle', `${angle}deg`)
     panels.forEach((panel, i) => {
       panel.dataset.cylinderRole = i === index ? 'active' : 'side'
@@ -63,6 +60,7 @@ export function mount(ctx: EnhancementContext): EnhancementHandle | undefined {
     }
     pending = finish
     if (index !== previousIndex) {
+      if (articles[previousIndex].contains(doc.activeElement)) next.focus({ preventScroll: true })
       selection = target
       if (!reduced) list.dataset.cylinderMoving = ''
       render()
@@ -91,8 +89,7 @@ export function mount(ctx: EnhancementContext): EnhancementHandle | undefined {
     ctx.events.on('visibility:change', event => { if (event.hidden) cancel() }),
   ]
   list.before(controls, stage)
-  const perspective = doc.createElement('div')
-  stage.append(perspective)
+  const perspective = stage.appendChild(doc.createElement('div'))
   perspective.append(list)
   panels.forEach((panel, i) => panel.style.setProperty('--panel-angle', `${i * PANEL_ANGLE}deg`))
   list.dataset.cylinder = ''

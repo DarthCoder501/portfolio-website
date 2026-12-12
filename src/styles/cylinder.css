@@ -9,7 +9,6 @@
   align-items: center;
   justify-content: center;
   gap: 0.75rem;
-  margin-block: 1rem;
 }
 [data-cylinder-controls] button {
   min-width: 44px;
@@ -26,7 +25,6 @@
 }
 [data-cylinder] {
   transform-style: preserve-3d;
-  transform: translateZ(0);
   --radius: calc(var(--panel-width) * 0.95);
   display: grid;
   grid-template-columns: var(--panel-width);
@@ -43,7 +41,6 @@
   overflow-wrap: anywhere;
   border: 1px solid var(--chart-ink);
   background: var(--chart-surface);
-  transform-style: preserve-3d;
   /* Orbit around the cylinder and turn each face toward the reader. */
   transform: translate3d(calc(var(--sine) * var(--radius)), 0, calc((cos(var(--phase)) - 1) * var(--radius)))
     rotateY(calc(var(--sine) * -60deg));
@@ -51,10 +48,8 @@
 [data-cylinder-role='active'] { z-index: 1; }
 [data-cylinder-role='side'] { background: color-mix(in srgb, var(--chart-surface) 90%, var(--chart-ink)); }
 [data-cylinder] [data-project-links] { display: flex; flex-wrap: wrap; gap: 0.75rem; }
-
 @media (prefers-reduced-motion: reduce) {
   [data-cylinder] > li { transform: none; }
-  [data-cylinder-stage] > div { perspective: none; }
-  [data-cylinder] { transform: none; transition: none; grid-template-columns: minmax(0, 1fr); }
+  [data-cylinder] { transition: none; grid-template-columns: minmax(0, 1fr); }
   [data-cylinder-role='side'] { display: none; }
 }
