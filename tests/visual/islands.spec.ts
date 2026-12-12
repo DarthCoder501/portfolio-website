@@ -1,6 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
-
 const stops = [['intro', 'chopper'], ['about', 'robin'], ['experience', 'franky'], ['projects', 'brook'], ['contact', 'jinbe']]
 const pairs = [
   ['TheOneRec', 'Bekutoru Bekutoru no Mi', 'BGE embeddings and vector search'],
@@ -28,7 +27,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     }
     const cards = page.locator('[data-project]')
     await expect(cards).toHaveCount(3)
-    expect(await page.locator('[data-fruit-name]').last().evaluate(async el => (await document.fonts.load(getComputedStyle(el).font, 'Kakuchō')).some(face => face.family === 'Kaisei Decol'))).toBe(true)
+    expect(await page.locator('[data-fruit-name]').last().evaluate(async el => (await document.fonts.load(getComputedStyle(el).font, 'Kakuchō')).some(face => face.family === 'Klee One'))).toBe(true)
     for (const [index, [title, fruit, tech]] of pairs.entries()) {
       const card = cards.nth(index)
       await expect(card.getByRole('heading', { name: title })).toBeVisible()
@@ -65,7 +64,9 @@ test('V04-1− narrow art failure leaves links, fruit explanations and selectabl
     expect(await target.evaluate((el, point) => el.contains(document.elementFromPoint(point.x + 8, point.y + 8)), { x, y })).toBe(true)
     await hat.evaluate(el => el.removeAttribute('style'))
   }
-  for (const link of await page.locator('[data-project-links] a, #contact li a').all()) await link.click({ trial: true })
+  const links = page.locator('[data-project-links] a, #contact li a')
+  await expect(links).toHaveText(['Try TheOneRec', 'Repository', 'Try Rotation', 'Repository', 'Repository', 'GitHub', 'LinkedIn', 'Résumé (PDF)'])
+  for (const link of await links.all()) await link.click({ trial: true })
   for (const [index, [, fruit, tech]] of pairs.entries()) {
     const card = page.locator('[data-project]').nth(index)
     await expect(card.locator('[data-fruit-name]:visible')).toHaveText(fruit)
