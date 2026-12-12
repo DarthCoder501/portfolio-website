@@ -28,7 +28,7 @@ test('N01-1+ and N01-2+ track five bearings and restore Projects on reverse trav
   }
 })
 
-test('N01-1− native keys move inside a tall role without changing history', async ({ page }) => {
+test('N01-1− native keys move inside a tall role and passive scroll leaves history unchanged', async ({ page }) => {
   await page.goto('/#experience')
   const pose = page.locator('.log-pose')
   await expect(pose).toHaveAttribute('data-island', 'experience')
@@ -40,6 +40,10 @@ test('N01-1− native keys move inside a tall role without changing history', as
     await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(y)
     await expect(pose).toHaveAttribute('data-island', 'experience')
   }
+  await page.locator('#projects-heading').evaluate(heading => {
+    window.scrollBy(0, Math.ceil(heading.getBoundingClientRect().top - innerHeight / 3))
+  })
+  await expect(pose).toHaveAttribute('data-island', 'projects')
   expect(await page.evaluate(() => history.length)).toBe(start.entries)
   expect(new URL(page.url()).hash).toBe('#experience')
 })
@@ -60,10 +64,23 @@ test('N01-2− bottom stays at rest and Contact and Map have distinct hit target
     document.documentElement.style.setProperty('--pose-bottom-inset', '34px')
     contact.append(link)
   })
-  await page.evaluate(() => scrollTo(0, document.body.scrollHeight))
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
   await expect(pose).toHaveAccessibleName('Voyage complete. Open map.')
   await expect(pose.locator('.log-pose-needle')).toHaveText('●')
-  expect(await pose.evaluate(el => innerHeight - el.getBoundingClientRect().bottom)).toBeGreaterThanOrEqual(34)
+  const clearance = await page.evaluate(() => {
+    const poseRect = document.querySelector('.log-pose')!.getBoundingClientRect()
+    const linkEl = document.querySelector('#contact > a:last-child')!
+    const linkRect = linkEl.getBoundingClientRect()
+    const hit = document.elementFromPoint(linkRect.right - 2, (linkRect.top + linkRect.bottom) / 2)
+    return {
+      bottomInset: innerHeight - poseRect.bottom,
+      gapAbovePose: poseRect.top - linkRect.bottom,
+      linkHit: hit === linkEl || linkEl.contains(hit),
+    }
+  })
+  expect(clearance.bottomInset).toBeGreaterThanOrEqual(34)
+  expect(clearance.gapAbovePose).toBeGreaterThan(0)
+  expect(clearance.linkHit).toBe(true)
   await pose.focus()
   await expect(pose.locator('.log-pose-description')).toBeVisible()
   await page.keyboard.press('Escape')
