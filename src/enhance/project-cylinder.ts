@@ -60,7 +60,10 @@ export function mount(ctx: EnhancementContext): EnhancementHandle | undefined {
     }
     pending = finish
     if (index !== previousIndex) {
-      if (articles[previousIndex].contains(doc.activeElement)) next.focus({ preventScroll: true })
+      if (articles[previousIndex].contains(doc.activeElement)) {
+        next.focus({ preventScroll: true })
+        if (pending !== finish) return
+      }
       selection = target
       if (!reduced) list.dataset.cylinderMoving = ''
       render()

@@ -16,8 +16,7 @@ test('M05-1+ / M05-2+ · perspective, wrap and keyboard isolation', async ({ pag
   await expect(active.getByRole('link', { name: 'Try TheOneRec' })).toBeFocused()
   for (const [label, title] of [['Previous project', 'JohnnyCheck · 3 of 3'], ['Next project', 'TheOneRec · 1 of 3']]) {
     const button = page.getByRole('button', { name: label })
-    const box = (await button.boundingBox())!
-    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44)
+    expect(await button.evaluate(el => Math.min((el as HTMLElement).offsetWidth, (el as HTMLElement).offsetHeight))).toBeGreaterThanOrEqual(44)
     await button.click()
     await expect(status).toHaveText(title)
   }

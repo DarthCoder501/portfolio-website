@@ -58,16 +58,17 @@ test('M05-2+ / M05-2− · rapid input, invalid targets, cancellation and dispos
   list.querySelector('a')!.focus()
   for (const index of [-1, 99, NaN, 1.5, 3]) rotateTo(index, { onSettled: stale })
   expect([change.mock.calls.length, finish.length]).toEqual([0, 0])
-  rotateTo(2, { trigger: 'side', targetFace: 'back', onSettled: stale })
+  next.addEventListener('focus', () => rotateTo(2, { trigger: 'side', targetFace: 'back', onSettled: stale }), { once: true })
+  rotateTo(1, { onSettled: stale })
   expect(focus).toHaveBeenCalledExactlyOnceWith({ preventScroll: true })
   for (let i = 0; i < 2; i++) next.click()
   expect(focus).toHaveBeenCalledTimes(1)
   expect([status.textContent, list.style.getPropertyValue('--cylinder-angle'), list.dataset.cylinderMoving])
     .toEqual(['Rotation · 2 of 3', '120deg', ''])
   expect(change.mock.calls.map(([event]) => event.detail)).toEqual([
-    { previousIndex: 0, nextIndex: 2, trigger: 'side', targetFace: 'back', transitionToken: 1 },
-    { previousIndex: 2, nextIndex: 0, trigger: 'next', targetFace: 'front', transitionToken: 2 },
-    { previousIndex: 0, nextIndex: 1, trigger: 'next', targetFace: 'front', transitionToken: 3 },
+    { previousIndex: 0, nextIndex: 2, trigger: 'side', targetFace: 'back', transitionToken: 2 },
+    { previousIndex: 2, nextIndex: 0, trigger: 'next', targetFace: 'front', transitionToken: 3 },
+    { previousIndex: 0, nextIndex: 1, trigger: 'next', targetFace: 'front', transitionToken: 4 },
   ])
   rotateTo(1, { onSettled: latest })
   await settle()
@@ -88,14 +89,15 @@ test('M05-2+ / M05-2− · rapid input, invalid targets, cancellation and dispos
   const beforeRoute = finish.length
   rotateTo(2, { onSettled: stale })
   expect([finish.length, list.dataset.cylinderMoving]).toEqual([beforeRoute, undefined])
+  list.children[2].querySelector('a')!.focus()
+  next.addEventListener('focus', () => handle?.dispose?.(), { once: true })
   rotateTo(0, { onSettled: stale })
-  handle?.dispose?.()
   for (const { value: off } of subscriptions.mock.results) expect(off).toHaveBeenCalledTimes(1)
   subscriptions.mockRestore()
   next.click()
   rotateTo(2, { onSettled: stale })
   await settle()
-  expect([stale.mock.calls.length, change.mock.calls.length]).toEqual([0, 8])
+  expect([stale.mock.calls.length, change.mock.calls.length]).toEqual([0, 7])
   expect(document.querySelector('button, [inert], [data-cylinder-role], [data-cylinder], [data-cylinder-stage]')).toBeNull()
   expect([list.parentElement, getProjectCylinder(list)]).toEqual([document.body, undefined])
   expect([list, ...list.children].map(el => el.getAttribute('style'))).toEqual(['', '', '', ''])

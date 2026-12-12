@@ -10,11 +10,7 @@
   justify-content: center;
   gap: 0.75rem;
 }
-[data-cylinder-controls] button {
-  min-width: 44px;
-  min-height: 44px;
-  font: inherit;
-}
+[data-cylinder-controls] button { min-width: 44px; min-height: 44px; font: inherit; }
 [data-cylinder-stage] {
   container-type: inline-size;
   overflow: hidden;
