@@ -29,29 +29,24 @@ export function mountPosters(root: Document, events: VoyageEventBus) {
     toggle.className = 'ink-toggle'
     toggle.textContent = 'Color portrait'
     toggle.setAttribute('aria-label', `Color portrait · ${heading.textContent}`)
-    toggle.setAttribute('aria-pressed', 'false')
     portrait.after(toggle)
     portraits.set(portrait, toggle)
+    const showColor = (pressed: boolean) => {
+      toggle.ariaPressed = String(pressed)
+      if (toggle.hidden) delete portrait.dataset.ink
+      else portrait.dataset.ink = pressed ? 'color' : 'sketch'
+    }
     const syncArt = () => {
       toggle.hidden = !sketch.naturalWidth || !color.naturalWidth
-      if (toggle.hidden) {
-        clearPointer(portrait)
-        delete portrait.dataset.ink
-        toggle.setAttribute('aria-pressed', 'false')
-      } else {
-        portrait.dataset.ink = toggle.getAttribute('aria-pressed') === 'true' ? 'color' : 'sketch'
-      }
+      clearPointer(portrait)
+      showColor(!toggle.hidden && toggle.ariaPressed === 'true')
     }
     for (const layer of [sketch, color]) {
       layer.addEventListener('load', syncArt, options)
       layer.addEventListener('error', syncArt, options)
     }
     syncArt()
-    toggle.addEventListener('click', () => {
-      const showColor = toggle.getAttribute('aria-pressed') !== 'true'
-      toggle.setAttribute('aria-pressed', String(showColor))
-      portrait.dataset.ink = showColor ? 'color' : 'sketch'
-    }, options)
+    toggle.addEventListener('click', () => showColor(toggle.ariaPressed !== 'true'), options)
     portrait.addEventListener('pointermove', event => {
       if (event.pointerType !== 'mouse' || preference.matches || portrait.dataset.ink !== 'sketch') return
       const [x, y] = inkPosition(event, color.getBoundingClientRect())
