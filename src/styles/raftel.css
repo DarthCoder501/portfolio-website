@@ -1,0 +1,27 @@
+#contact {
+  background: color-mix(in srgb, var(--chart-surface), var(--chart-ink) 6%);
+  border-block-start: 2px solid var(--chart-link);
+  border-radius: 0.5rem;
+  padding: clamp(0.75rem, 4vw, 1.5rem);
+}
+
+#contact-address { min-inline-size: 0; font-weight: 600; }
+
+#copy-email {
+  min-block-size: 44px;
+  padding-inline: 0.75rem;
+  border: 2px solid var(--chart-navigation-ink);
+  border-radius: 0.375rem;
+  background: var(--chart-navigation);
+  color: var(--chart-navigation-ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+[data-project-links] a,
+#contact li a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+}
