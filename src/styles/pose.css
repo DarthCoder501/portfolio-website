@@ -1,0 +1,49 @@
+html:has(.log-pose) {
+  --pose-bottom-inset: env(safe-area-inset-bottom, 0px);
+}
+
+body:has(.log-pose) {
+  --pose-clearance: calc(4.25rem + var(--pose-bottom-inset));
+  padding-block-end: var(--pose-clearance);
+}
+
+html:has(.log-pose) {
+  scroll-padding-block-end: calc(4.25rem + var(--pose-bottom-inset));
+}
+
+.log-pose {
+  position: fixed;
+  inset-inline-end: calc(.5rem + env(safe-area-inset-right, 0px));
+  inset-block-end: calc(.5rem + var(--pose-bottom-inset));
+  z-index: 2;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-inline-size: 3rem;
+  min-block-size: 3rem;
+  border: 2px solid currentColor;
+  border-radius: .75rem;
+  background: var(--chart-navigation);
+  color: var(--chart-navigation-ink);
+  font: bold .875rem/1.2 system-ui, sans-serif;
+}
+
+.log-pose-needle {
+  font-size: 1.125rem;
+}
+
+.log-pose-description {
+  display: none;
+  position: absolute;
+  inset-inline-end: 0;
+  inset-block-end: 100%;
+  inline-size: max-content;
+  max-inline-size: 15rem;
+  padding: .5rem;
+  border: 1px solid;
+  background: inherit;
+}
+
+.log-pose:not([data-dismissed]):is(:focus-visible, :hover) .log-pose-description {
+  display: block;
+}
