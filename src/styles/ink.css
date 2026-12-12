@@ -1,4 +1,4 @@
-.ink-toggle { margin-block-start: .5rem; min-height: 44px; }
+.ink-toggle { margin-block-start: .5rem; min-height: 44px; color-scheme: light; }
 .ink-toggle:focus-visible { outline-color: #30271f; }
 .ink-toggle[aria-pressed="true"] {
   background: #30271f;
