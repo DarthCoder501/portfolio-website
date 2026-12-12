@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createVoyageEvents, mountEnhancements } from '../../src/enhance/registry'
 import {
-  REDUCED_MOTION_QUERY,
+  getReducedMotionQuery,
   createBrowserClock,
   createDocumentVisibility,
   createMediaQueryPreference,
@@ -56,11 +56,22 @@ describe('M01-1+ · Shared motion lifecycle, single active emphasis and clean te
     const pref: MotionPreferenceAdapter = { isReduced: prefSig.get, subscribe: prefSig.subscribe, dispose: prefSig.dispose }
     const vis: VisibilityAdapter = { isHidden: visSig.get, subscribe: visSig.subscribe, dispose: visSig.dispose }
     const events = createVoyageEvents()
+    let activeBusUnsubs = 0
+    const trackedEvents = {
+      on<K extends Parameters<typeof events.on>[0]>(type: K, listener: Parameters<typeof events.on<K>>[1]) {
+        activeBusUnsubs += 1
+        const off = events.on(type, listener)
+        let called = false
+        return () => { if (!called) { called = true; activeBusUnsubs -= 1; off() } }
+      },
+      emit: events.emit.bind(events),
+      clear: events.clear.bind(events),
+    }
     events.on('motion:change', ({ reduced }) => motionEvents.push(reduced))
     events.on('visibility:change', ({ hidden }) => visEvents.push(hidden))
     const attrs = new Map<string, string>()
     const root = { setAttribute: (k: string, v: string) => attrs.set(k, v) } as unknown as HTMLElement
-    const runtime = createMotionRuntime({ events, preferences: pref, visibility: vis, clock: testClock.clock, root })
+    const runtime = createMotionRuntime({ events: trackedEvents, preferences: pref, visibility: vis, clock: testClock.clock, root })
     expect(attrs.get('data-motion')).toBe('full')
 
     const first = runtime.register({
@@ -100,6 +111,8 @@ describe('M01-1+ · Shared motion lifecycle, single active emphasis and clean te
     expect(second.activate()).toBe(true)
     visSig.set(true); expect(visEvents).toEqual([true]); expect(runtime.isPageHidden()).toBe(true); expect(runtime.getActiveEffectId()).toBeNull()
     visSig.set(false)
+    visSig.set(true); visSig.set(false) // hidden change with no active effect
+    prefSig.set(true); prefSig.set(false) // reduced change with no active effect
 
     const fallbacks: string[] = []
     runtime.register({ id: 'posters', start: (ctx) => { ctx.scheduleFrame(() => {}) }, fallback: (r) => fallbacks.push(r) }, { visible: true })
@@ -109,7 +122,7 @@ describe('M01-1+ · Shared motion lifecycle, single active emphasis and clean te
 
     const staticHandle = runtime.register({ id: 'instant', allowReducedMotion: true, start: () => () => trace.push('stop:instant') }, { visible: true })
     expect(runtime.getActiveEffectId()).toBe('instant')
-    prefSig.set(false); prefSig.set(true); expect(motionEvents).toEqual([true, false, true])
+    prefSig.set(false); prefSig.set(true); expect(motionEvents).toEqual([true, false, true, false, true])
     expect(runtime.getActiveEffectId()).toBe('instant')
 
     staticHandle.dispose(); expect(runtime.getActiveEffectId()).toBeNull()
@@ -117,18 +130,23 @@ describe('M01-1+ · Shared motion lifecycle, single active emphasis and clean te
     prefSig.set(false); expect(second.activate()).toBe(true)
     runtime.dispose()
     expect(runtime.getActiveEffectId()).toBeNull()
+    expect(activeBusUnsubs).toBe(0)
     expect(prefSig.isDisposed()).toBe(false); expect(visSig.isDisposed()).toBe(false)
+    const prefCountBefore = motionEvents.length; const visCountBefore = visEvents.length
+    prefSig.set(true); visSig.set(true)
+    expect(motionEvents.length).toBe(prefCountBefore); expect(visEvents.length).toBe(visCountBefore)
+    prefSig.set(false); visSig.set(false)
     const late = vi.fn(); runtime.register({ id: 'late', start: late }, { visible: true }); expect(late).not.toHaveBeenCalled()
     second.setVisible(true); expect(second.activate()).toBe(false)
   })
 
   it('adapts media query, document visibility, browser clock, and registry mount cleanly', async () => {
-    expect(REDUCED_MOTION_QUERY).toBe('(prefers-reduced-motion: reduce)')
+    expect(getReducedMotionQuery()).toBe('(prefers-reduced-motion: reduce)')
     let mqlListener: ((e: { matches: boolean }) => void) | undefined
     const addMql = vi.fn((_t: 'change', cb: (e: { matches: boolean }) => void) => { mqlListener = cb })
     const remMql = vi.fn((_t: 'change', cb: (e: { matches: boolean }) => void) => { if (mqlListener === cb) mqlListener = undefined })
     const mql: MediaQueryListLike = { matches: false, addEventListener: addMql, removeEventListener: remMql }
-    vi.stubGlobal('matchMedia', vi.fn((q: string) => { expect(q).toBe(REDUCED_MOTION_QUERY); return mql }))
+    vi.stubGlobal('matchMedia', vi.fn((q: string) => { expect(q).toBe('(prefers-reduced-motion: reduce)'); return mql }))
 
     const pref = createMediaQueryPreference()
     expect(addMql).toHaveBeenCalledWith('change', expect.any(Function))
@@ -182,18 +200,21 @@ describe('M01-1− · Cold reduced-motion, context loss, thrown init, rapid hide
     expect(testClock.pendingFrames()).toBe(0); expect(cold.activate()).toBe(false)
 
     prefSig.set(false)
+    visSig.set(true)
     const initFallbacks: string[] = []
     const broken = runtime.register({
       id: 'broken',
       start(ctx) { ctx.scheduleFrame(() => {}); ctx.scheduleTimeout(() => {}, 50); throw new Error('boom') },
       fallback(r) { initFallbacks.push(r); throw new Error('fallback-boom') },
-    }, { visible: false })
-    broken.setVisible(true)
-    expect(initFallbacks).toEqual(['init-error']); expect(broken.activate()).toBe(false)
+    }, { visible: true })
+    const syncLoss = runtime.register({ id: 'sync-loss', start(ctx) { ctx.reportContextLoss() } }, { visible: true })
+    visSig.set(false)
+    expect(broken.activate()).toBe(false)
+    expect(broken.activate()).toBe(false)
+    expect(initFallbacks).toEqual(['init-error'])
     expect(testClock.pendingFrames()).toBe(0); expect(testClock.pendingTimers()).toBe(0)
 
-    const syncLoss = runtime.register({ id: 'sync-loss', start(ctx) { ctx.reportContextLoss() } }, { visible: false })
-    syncLoss.setVisible(true)
+    expect(syncLoss.activate()).toBe(false)
     expect(runtime.getActiveEffectId()).toBeNull(); expect(syncLoss.activate()).toBe(false)
 
     let captured: EffectContext | undefined; const lossFallbacks: string[] = []
@@ -211,12 +232,15 @@ describe('M01-1− · Cold reduced-motion, context loss, thrown init, rapid hide
       id: 'rapid',
       start(ctx) { starts += 1; ctx.scheduleFrame(() => {}); ctx.scheduleTimeout(() => {}, 25); return () => { stops += 1 } },
     })
+    const framesBefore = testClock.cancelledFrames(); const timersBefore = testClock.cancelledTimers()
     for (let i = 0; i < 5; i += 1) {
       rapid.setVisible(true); expect(runtime.getActiveEffectId()).toBe('rapid')
       rapid.setVisible(false); expect(runtime.getActiveEffectId()).toBeNull()
       rapid.cancel('route')
     }
     expect(starts).toBe(5); expect(stops).toBe(5)
+    expect(testClock.cancelledFrames() - framesBefore).toBe(5)
+    expect(testClock.cancelledTimers() - timersBefore).toBe(5)
     expect(testClock.pendingFrames()).toBe(0); expect(testClock.pendingTimers()).toBe(0)
 
     const safePref = createMediaQueryPreference(() => { throw new Error('blocked') })

@@ -79,8 +79,9 @@ export function createMotionRuntime(options: MotionRuntimeOptions = {}): MotionR
 
   syncMotionAttribute(options.root, preferences.isReduced())
 
+  const noop = () => {}
   const runFallback = (entry: ManagedEffect, reason: FallbackReason) => {
-    try { entry.def.fallback?.(reason) } catch { /* keep runtime alive */ }
+    try { (entry.def.fallback ?? noop)(reason) } catch { /* keep runtime alive */ }
   }
 
   const stopEntry = (entry: ManagedEffect) => {
@@ -93,7 +94,7 @@ export function createMotionRuntime(options: MotionRuntimeOptions = {}): MotionR
     entry.timers.clear()
     const teardown = entry.teardown
     entry.teardown = undefined
-    try { teardown?.() } catch { /* silent cleanup */ }
+    try { (teardown ?? noop)() } catch { /* silent cleanup */ }
   }
 
   const startEntry = (entry: ManagedEffect): boolean => {
@@ -134,7 +135,7 @@ export function createMotionRuntime(options: MotionRuntimeOptions = {}): MotionR
     try {
       const cleanup = entry.def.start(ctx)
       if (!entry.running) return false
-      if (typeof cleanup === 'function') entry.teardown = cleanup
+      entry.teardown = cleanup ?? undefined
       return true
     } catch {
       entry.failed = true
@@ -170,10 +171,9 @@ export function createMotionRuntime(options: MotionRuntimeOptions = {}): MotionR
         def, visible: Boolean(regOptions?.visible), running: false, failed: false, disposed: false,
         frames: new Set(), timers: new Set(),
       }
-      if (entry.visible) startEntry(entry)
+      startEntry(entry)
       return {
         setVisible(visible) {
-          if (disposed || entry.disposed) return
           entry.visible = visible
           if (visible) startEntry(entry)
           else stopEntry(entry)

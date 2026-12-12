@@ -1,4 +1,6 @@
-export const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
+export function getReducedMotionQuery(): string {
+  return '(prefers-reduced-motion: reduce)'
+}
 
 export interface MediaQueryListLike {
   readonly matches: boolean
@@ -60,7 +62,7 @@ export function createMediaQueryPreference(
   matchMediaFn: (query: string) => MediaQueryListLike | null = (q) => globalThis.matchMedia(q),
 ): MotionPreferenceAdapter {
   let mql: MediaQueryListLike | null = null
-  try { mql = matchMediaFn(REDUCED_MOTION_QUERY) } catch { /* default non-reduced */ }
+  try { mql = matchMediaFn(getReducedMotionQuery()) } catch { /* default non-reduced */ }
   const signal = createSignalAdapter(Boolean(mql?.matches), (emit) => {
     if (!mql) return () => {}
     const onChange = (event: { readonly matches: boolean }) => emit(Boolean(event.matches))
