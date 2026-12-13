@@ -1,8 +1,11 @@
 import { expect, test, type Page } from '@playwright/test'
 
 async function choose(page: Page, id: string) {
-  await page.locator('.log-pose').press('Space')
-  await page.getByRole('dialog').locator(`a[href="#${id}"]`).press('Enter')
+  const map = page.locator('.log-pose')
+  const stop = page.getByRole('dialog').locator(`a[href="#${id}"]`)
+  const touch = test.info().project.use.hasTouch
+  await (touch ? map.tap() : map.press('Space'))
+  await (touch ? stop.tap() : stop.press('Enter'))
   await expect(page.getByRole('dialog')).toBeHidden()
 }
 
@@ -58,6 +61,9 @@ test('N03-1− bad hashes, same stop and passive scroll leave the history readab
   await expect(pose).toHaveAttribute('data-island', 'about')
   expect(await page.evaluate(() => history.length)).toBe(entries)
   await expect(page).toHaveURL(/#contact$/)
+  await choose(page, 'about')
+  await expect(page).toHaveURL(/#about$/)
+  await expect(page.locator('#about-heading')).toBeFocused()
 })
 
 test.describe('static site', () => {

@@ -65,12 +65,11 @@ export function mount({ root, events }: EnhancementContext) {
     if (!isMap && !isSkipSlot && !link.closest('header nav[aria-label="Voyage route"]')) return
     const id = parseIslandFragment(link.getAttribute('href')!)
     if (!id) return
-    // N02's current-stop action preserves the reading position and focus on the opener.
-    if (isMap && link.getAttribute('aria-current') === 'location') return
+    const hash = islandFragment(id)
+    if (isMap && link.getAttribute('aria-current') === 'location' && (win.location.hash || '#intro') === hash) return
     const heading = doc.getElementById(islandHeadingId(id))
     if (!heading) return
 
-    const hash = islandFragment(id)
     const isSkip = id === 'intro' && isSkipSlot
     if (hash !== win.location.hash) {
       try { win.history.pushState(null, '', hash) } catch { return }

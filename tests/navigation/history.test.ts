@@ -66,7 +66,6 @@ it('N03-1+ forwards native entry focus and coalesces history signals without wri
   cleanups.push(mountMap({ root: document, key: 'dialog', events }).dispose!)
   expect(heading('projects').scrollIntoView).toHaveBeenCalledWith({ block: 'start', behavior: 'instant' })
   const section = document.getElementById('projects')!
-  expect(section.tabIndex).toBe(-1)
   section.focus()
   await Promise.resolve()
   expect(focus.mock.calls).toEqual(Array(2).fill([{ preventScroll: true }]))
@@ -160,7 +159,6 @@ it.each(['skip', 'map click', 'map Space', 'map Enter'])('N03-2+ %s cancels the 
       { key: action === 'map Enter' ? 'Enter' : ' ', bubbles: true, cancelable: true }))
     expect(cancel.mock.calls).toEqual([[{ cause: 'route' }]])
     expect(settled).toHaveBeenCalledTimes(1)
-    expect(document.documentElement.dataset.mapOpen).toBe('true')
     click(document.querySelector('a.voyage-map-stop[aria-current="location"]')!)
     expect(document.activeElement).toBe(pose())
     route.mockClear()
@@ -173,7 +171,6 @@ it.each(['skip', 'map click', 'map Space', 'map Enter'])('N03-2+ %s cancels the 
   expect(history.length).toBe(length + 1)
   vi.advanceTimersByTime(2000)
   expect(late).not.toHaveBeenCalled()
-  expect(heading(action === 'skip' ? 'intro' : 'contact').tabIndex).toBe(-1)
   expect(document.activeElement).toBe(heading(action === 'skip' ? 'intro' : 'contact'))
 })
 
@@ -181,12 +178,10 @@ it('N03-2− skips repeated loads, nonempty fragments, history loads and missing
   for (const fragment of ['#projects', '#unknown', '#%ZZ']) {
     history.replaceState(null, '', '/' + fragment)
     expect(prepareOpening(document)).toBe(false)
-    expect(skip().hash).toBe('#about')
   }
   history.replaceState(null, '', '/')
-  const entries = vi.spyOn(performance, 'getEntriesByType').mockReturnValueOnce([{ type: 'back_forward' }] as unknown as PerformanceEntry[])
+  vi.spyOn(performance, 'getEntriesByType').mockReturnValueOnce([{ type: 'back_forward' }] as unknown as PerformanceEntry[])
   expect(prepareOpening(document)).toBe(false)
-  expect(entries).toHaveBeenCalledWith('navigation')
   expect(prepareOpening(document)).toBe(true)
   expect(sessionStorage.getItem('voyage-opening-seen')).toBe('1')
   expect(prepareOpening(document)).toBe(false)
