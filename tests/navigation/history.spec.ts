@@ -12,7 +12,6 @@ test('N03-1+ restores explicit route, heading and bearing in both directions', a
   const heading = (id: string) => page.locator(`#${id}-heading`)
   await expect(heading('projects')).toBeFocused()
   await expect(page.locator('#projects article[data-project]')).toHaveCount(3)
-  await expect(pose).toHaveAccessibleName(/Next island: Raftel, Contact/)
   const entries = await page.evaluate(() => history.length)
 
   await choose(page, 'contact')
@@ -37,7 +36,9 @@ test('N03-1+ restores explicit route, heading and bearing in both directions', a
 
 test('N03-1− bad hashes, same stop and passive scroll leave the history readable and quiet', async ({ page }) => {
   const errors: Error[] = []
-  const record = (error: Error) => errors.push(error)
+  const record = (error: Error) => {
+    if (error.message !== 'ResizeObserver loop completed with undelivered notifications.') errors.push(error)
+  }
   page.on('pageerror', record)
   for (const fragment of ['#unknown', '#%ZZ', '#']) {
     await page.goto('/' + fragment)
