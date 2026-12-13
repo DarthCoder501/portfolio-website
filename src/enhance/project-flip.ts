@@ -16,7 +16,7 @@ export function mount({ root, events }: EnhancementContext): EnhancementHandle |
   let state = selectFront(0)
   let token = 0
   let suppressed = false
-  let restore = () => {}
+  let restore: (() => void) | undefined
   const cancel = () => { state = cancelSideFlip(state) }
   const mapOpen = () => doc.documentElement.hasAttribute('data-map-open')
   // WebKit can cancel the CSS transition before its media-query listener runs.
@@ -47,7 +47,6 @@ export function mount({ root, events }: EnhancementContext): EnhancementHandle |
       const back = panel.querySelector<HTMLElement>('.project-back')!
       const title = front.querySelector('h3')!.textContent
       const turn = doc.createElement('div')
-      turn.dataset.projectTurn = 'front'
       front.before(turn)
       turn.append(front, back)
       return { turn, front, back, title }
@@ -78,7 +77,7 @@ export function mount({ root, events }: EnhancementContext): EnhancementHandle |
     }
     const select = (event: Event) => {
       const { nextIndex, trigger } = (event as CustomEvent<ProjectSelectionChange>).detail
-      if (trigger === 'side' && nextIndex === state.activeIndex) return
+      if (trigger === 'side') return
       state = selectFront(nextIndex)
       render()
     }
@@ -86,8 +85,9 @@ export function mount({ root, events }: EnhancementContext): EnhancementHandle |
     list.addEventListener('pointerdown', () => { suppressed = false }, listeners)
     list.addEventListener('click', event => {
       if (suppressed) { suppressed = false; return }
-      if (!(event.target instanceof Element) || event.target.closest('a, button') || mapOpen()) return
-      const index = panels.findIndex(panel => panel.contains(event.target as Element))
+      const target = event.target as Element
+      if (mapOpen() || target.closest('a, button')) return
+      const index = panels.findIndex(panel => panel.contains(target))
       if (index < 0) return
       if (index === state.activeIndex) {
         if (state.pendingSideFlipToken === null) toggle()
@@ -95,6 +95,7 @@ export function mount({ root, events }: EnhancementContext): EnhancementHandle |
         return
       }
       const request = ++token
+      list.dataset.projectFlip = String(request)
       const reduced = reducedMotion()
       state = beginSideFlip(index, request, reduced)
       cylinder.rotateTo(index, { trigger: 'side', targetFace: 'back', onSettled: () => {
@@ -149,7 +150,7 @@ export function mount({ root, events }: EnhancementContext): EnhancementHandle |
       listeners.abort()
       observer.disconnect()
       off.forEach(unsubscribe => unsubscribe())
-      restore()
+      restore?.()
     },
   }
 }
