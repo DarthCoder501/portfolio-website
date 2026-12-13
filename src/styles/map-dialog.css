@@ -1,0 +1,25 @@
+html[data-map-open='true'] { overflow: hidden; overscroll-behavior: contain; }
+.voyage-map-backdrop[hidden] { display: none; }
+.voyage-map-backdrop { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 1rem; background: rgb(20 45 64 / 0.72); }
+.voyage-map-dialog { inline-size: min(50rem, 100%); max-block-size: calc(100dvh - 2rem); overflow: auto; padding: 1.25rem; border: 2px solid var(--chart-ink); border-radius: 1rem; background: var(--chart-surface); color: var(--chart-ink); }
+.voyage-map-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-block-end: 1rem; }
+.voyage-map-title { margin: 0; font-size: 1.25rem; }
+.voyage-map-close { min-inline-size: 2.75rem; min-block-size: 2.75rem; padding: 0.5rem 0.9rem; border: 2px solid var(--chart-ink); border-radius: 0.5rem; cursor: pointer; background: var(--chart-navigation); color: var(--chart-navigation-ink); font: 700 0.9375rem/1.2 system-ui, sans-serif; }
+.voyage-map-canvas { position: relative; inline-size: calc(100% - 4rem); margin-inline: auto; block-size: 22rem; }
+.voyage-map-route { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; pointer-events: none; }
+.voyage-map-route polyline { fill: none; stroke: var(--chart-ink); stroke-width: 1.5; stroke-dasharray: 3 2; vector-effect: non-scaling-stroke; }
+.voyage-map-stops { list-style: none; margin: 0; padding: 0; }
+.voyage-map-item { position: absolute; left: var(--stop-x); top: var(--stop-y); transform: translate(-50%, -50%); }
+.voyage-map-stop { display: grid; gap: 0.1rem; min-inline-size: 6.75rem; min-block-size: 2.75rem; padding: 0.35rem 0.6rem; border: 2px solid var(--chart-ink); border-radius: 0.625rem; background: var(--chart-surface); color: var(--chart-ink); text-decoration: none; font-size: 0.875rem; line-height: 1.2; }
+.voyage-map-stop[aria-current='location'] { background: var(--chart-navigation); color: var(--chart-navigation-ink); border-width: 3px; }
+.voyage-map-marker { inline-size: 0.65rem; block-size: 0.65rem; border-radius: 50%; background: currentColor; }
+.voyage-map-lore { font-weight: 700; }
+.voyage-map-current { font-size: 0.75rem; font-weight: 700; }
+
+@media (max-width: 40rem) {
+  .voyage-map-canvas { inline-size: 100%; block-size: auto; }
+  .voyage-map-route { display: none; }
+  .voyage-map-stops { display: grid; gap: 0.75rem; padding-inline-start: 1rem; border-inline-start: 2px dashed var(--chart-ink); }
+  .voyage-map-item { position: static; transform: none; }
+  .voyage-map-stop { min-block-size: 3rem; padding: 0.65rem 0.9rem; font-size: 1rem; }
+}
