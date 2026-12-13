@@ -15,18 +15,15 @@ export function mount({ root, events }: EnhancementContext) {
   function closeMap() {
     doc.querySelector<HTMLButtonElement>('.voyage-map-backdrop:not([hidden]) .voyage-map-close')?.click()
   }
-
   function jump(islandId: IslandId, heading: HTMLElement, source: Source) {
     events.emit('route:select', { islandId, source })
     focusHeading(heading)
   }
-
   function focusHeading(heading: HTMLElement) {
     heading.tabIndex = -1
     heading.scrollIntoView({ block: 'start', behavior: 'instant' })
     heading.focus({ preventScroll: true })
   }
-
   function onHistory() {
     const hash = win.location.hash
     if (hash === observedHash) return
@@ -42,17 +39,14 @@ export function mount({ root, events }: EnhancementContext) {
       if (heading) jump(id, heading, 'history')
     }, 0)
   }
-
   function cancelOnMapOpen(target: EventTarget | null) {
     if (target instanceof Element && target.closest('.log-pose[aria-haspopup="dialog"][aria-expanded="false"]')) {
       events.emit('effect:cancel', { cause: 'route' })
     }
   }
-
   function onKey(event: KeyboardEvent) {
     if (event.key === 'Enter' || event.key === ' ') cancelOnMapOpen(event.target)
   }
-
   function onClick(event: MouseEvent) {
     if (!(event.target instanceof Element) || event.defaultPrevented || event.button !== 0 ||
         event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return

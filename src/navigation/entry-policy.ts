@@ -4,7 +4,6 @@ export function openingSkip(doc: Document) {
   return doc.querySelector<HTMLAnchorElement>('a[data-slot="skip-link"]')
 }
 
-/** Called by the opening effect before showing its first frame. */
 export function prepareOpening(doc: Document): boolean {
   const win = doc.defaultView
   const skip = openingSkip(doc)
