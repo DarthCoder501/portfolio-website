@@ -21,17 +21,19 @@ export function mount({ root, events }: EnhancementContext): EnhancementHandle |
   const mapOpen = () => doc.documentElement.hasAttribute('data-map-open')
   // WebKit can cancel the CSS transition before its media-query listener runs.
   const reducedMotion = () => getComputedStyle(list).getPropertyValue('--project-flip-reduced') === '1'
-  const map = new MutationObserver(cancel)
-  const staged = new MutationObserver(() => attach(list, section))
+  const observer = new MutationObserver(() => {
+    if (controllers.has(list)) cancel()
+    else attach(list, section)
+  })
 
   function attach(list: HTMLOListElement, section: HTMLElement) {
     const cylinder = getProjectCylinder(list)
     const toolbar = section.querySelector('[data-cylinder-controls]')
     if (!cylinder || !toolbar || controllers.has(list)) return
-    staged.disconnect()
+    observer.disconnect()
     const panels = Array.from(list.children)
     const group = doc.createElement('div')
-    const buttons = ['Flip to Devil Fruit', 'Show overview'].map(label => {
+    const buttons = ['Flip to Devil Fruit card', 'Show overview'].map(label => {
       const button = doc.createElement('button')
       button.type = 'button'
       button.textContent = label
@@ -54,8 +56,8 @@ export function mount({ root, events }: EnhancementContext): EnhancementHandle |
     function render(focus = false) {
       const [visible, hidden] = state.face === 'front' ? buttons : [buttons[1], buttons[0]]
       const { title } = cards[state.activeIndex]
-      buttons[0].setAttribute('aria-label', `Flip ${title} to Devil Fruit card`)
-      buttons[1].setAttribute('aria-label', `Show ${title} overview`)
+      buttons[0].setAttribute('aria-label', `Flip to Devil Fruit card for ${title}`)
+      buttons[1].setAttribute('aria-label', `Show overview for ${title}`)
       visible.hidden = false
       if (focus || group.contains(doc.activeElement)) visible.focus({ preventScroll: true })
       hidden.hidden = true
@@ -70,7 +72,6 @@ export function mount({ root, events }: EnhancementContext): EnhancementHandle |
         }
       })
     }
-
     function toggle() {
       state = toggleFace(state)
       render(true)
@@ -81,7 +82,6 @@ export function mount({ root, events }: EnhancementContext): EnhancementHandle |
       state = selectFront(nextIndex)
       render()
     }
-
     list.addEventListener('cylinder:selection-change', select, listeners)
     list.addEventListener('pointerdown', () => { suppressed = false }, listeners)
     list.addEventListener('click', event => {
@@ -104,16 +104,17 @@ export function mount({ root, events }: EnhancementContext): EnhancementHandle |
         state = next
         render()
       } })
-      render()
+      render(true)
     }, listeners)
-
     doc.addEventListener('keydown', event => {
       if (event.key !== 'Escape' || event.defaultPrevented || mapOpen()) return
-      if (event.target !== doc.body && !section.contains(event.target as Node)) return
       cancel()
-      if (state.face === 'back') { event.preventDefault(); toggle() }
+      if (state.face === 'back' && section.contains(event.target as Node)) {
+        event.preventDefault()
+        toggle()
+      }
     }, listeners)
-    map.observe(doc.documentElement, { attributes: true, attributeFilter: ['data-map-open'] })
+    observer.observe(doc.documentElement, { attributes: true, attributeFilter: ['data-map-open'] })
     controllers.set(list, { suppressNextClick() { cancel(); suppressed = true } })
     state = selectFront(panels.findIndex(panel => panel.getAttribute('data-cylinder-role') === 'active'))
     list.dataset.projectFlip = ''
@@ -133,7 +134,7 @@ export function mount({ root, events }: EnhancementContext): EnhancementHandle |
     }
   }
 
-  staged.observe(list, { attributes: true, attributeFilter: ['data-cylinder'] })
+  observer.observe(list, { attributes: true, attributeFilter: ['data-cylinder'] })
   attach(list, section)
   const off = [
     events.on('route:select', cancel),
@@ -146,8 +147,7 @@ export function mount({ root, events }: EnhancementContext): EnhancementHandle |
     dispose() {
       cancel()
       listeners.abort()
-      staged.disconnect()
-      map.disconnect()
+      observer.disconnect()
       off.forEach(unsubscribe => unsubscribe())
       restore()
     },

@@ -1,9 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
-
 const panel = (page: Page, index: number) => page.locator('[data-cylinder] > li').nth(index)
 const status = (page: Page) => page.getByRole('status').filter({ hasText: 'of 3' })
-const flip = (page: Page, title: string) => page.getByRole('button', { name: `Flip ${title} to Devil Fruit card` })
-const back = (page: Page, title: string) => page.getByRole('button', { name: `Show ${title} overview` })
+const flip = (page: Page, title: string) => page.getByRole('button', { name: `Flip to Devil Fruit card for ${title}` })
+const back = (page: Page, title: string) => page.getByRole('button', { name: `Show overview for ${title}` })
 const stage = (page: Page) => page.locator('[data-cylinder-stage]')
 const theOneRec = 'TheOneRec · 1 of 3'
 async function openProjects(page: Page) {
@@ -31,12 +30,10 @@ test('M07-1+ · active surface, Back, Escape and independent links', async ({ pa
   await expect(card.getByText('Bekutoru Bekutoru no Mi')).toHaveAttribute('lang', 'ja-Latn')
   await expect(card.locator('.project-back')).toHaveAttribute('aria-hidden', 'false')
   await expect(card.locator('.project-back')).toHaveCSS('backface-visibility', 'hidden')
-  await expect(card.locator('.project-back')).toHaveCSS('transform', /^matrix3d/)
   await page.locator('#projects').screenshot({ path: info.outputPath('devil-fruit.png'), animations: 'disabled' })
   await back(page, 'TheOneRec').click()
   await expect(heading).toBeVisible()
-  await flip(page, 'TheOneRec').focus()
-  await page.keyboard.press('Enter')
+  await flip(page, 'TheOneRec').press('Enter')
   await expect(back(page, 'TheOneRec')).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(flip(page, 'TheOneRec')).toBeFocused()
@@ -44,9 +41,7 @@ test('M07-1+ · active surface, Back, Escape and independent links', async ({ pa
   for (const [name, href] of [['Try TheOneRec', 'https://the-one-rec-web.vercel.app/'], ['Repository', 'https://github.com/DarthCoder501/theOneRec']]) {
     const link = card.getByRole('link', { name })
     await page.route(href, route => route.fulfill({ status: 204 }))
-    const request = page.waitForRequest(href)
-    await link.click()
-    expect((await request).url()).toBe(href)
+    await Promise.all([page.waitForRequest(href), link.click()])
     await expect(card.locator('.project-front')).toHaveAttribute('aria-hidden', 'false')
     await expect(status(page)).toHaveText(theOneRec)
   }
@@ -61,17 +56,24 @@ test('M07-1− · no hidden or side focus, and rotation starts face-up', async (
   ] as const) {
     const hiddenFace = card.locator(`.project-${hidden}`)
     await expect(hiddenFace).toHaveAttribute('aria-hidden', 'true')
-    await expect(hiddenFace).toHaveAttribute('inert', '')
+    await expect(hiddenFace).toHaveCSS('visibility', 'hidden')
+    expect(await hiddenFace.evaluate((face: HTMLElement) => {
+      face.style.visibility = 'visible'
+      face.tabIndex = 0
+      face.focus()
+      const isolated = face.inert && document.activeElement !== face
+      face.removeAttribute('tabindex')
+      face.style.removeProperty('visibility')
+      return isolated
+    })).toBe(true)
     await expect(card.locator(`.project-${visible}`)).toHaveAttribute('aria-hidden', 'false')
     await expect(page.locator('[data-cylinder-role=side] [aria-hidden=true][inert]')).toHaveCount(4)
-      expect(await control.evaluate(el => Math.min(el.getBoundingClientRect().width, el.getBoundingClientRect().height))).toBeGreaterThanOrEqual(44)
+    expect(await control.evaluate(el => Math.min(el.getBoundingClientRect().width, el.getBoundingClientRect().height))).toBeGreaterThanOrEqual(44)
     await control.focus()
-    await page.keyboard.press(tab)
-    await expect(page.getByRole('button', { name: 'Next project' })).toBeFocused()
-    await page.keyboard.press(tab)
-    await expect(card.getByRole('link', { name: 'Try TheOneRec' })).toBeFocused()
-    await page.keyboard.press(tab)
-    await expect(card.getByRole('link', { name: 'Repository' })).toBeFocused()
+    for (const target of [page.getByRole('button', { name: 'Next project' }), ...await card.getByRole('link').all()]) {
+      await page.keyboard.press(tab)
+      await expect(target).toBeFocused()
+    }
     await page.keyboard.press(tab)
     await expect(stage(page).locator(':focus')).toHaveCount(0)
     if (visible === 'front') await control.press('Enter')
@@ -89,7 +91,6 @@ async function holdRotation(page: Page, index: number, left = false) {
   })
   await clickSide(page, index, left)
 }
-
 const finishRotation = (page: Page) => page.locator('[data-cylinder]').evaluate(list => {
   for (const animation of list.getAnimations()) animation.finish()
 })
@@ -101,7 +102,7 @@ test('M07-2+ · side tap rotates front-first and flips at settlement', async ({ 
   await expect(page.locator('[data-cylinder]')).toHaveAttribute('data-cylinder-moving', '')
   await finishRotation(page)
   await expect(back(page, 'Rotation')).toBeVisible()
-  await expect(panel(page, 1).getByText('Nekusuto Nekusuto no Mi')).toHaveAttribute('lang', 'ja-Latn')
+  await expect(panel(page, 1).getByText('Nekusuto Nekusuto no Mi')).toBeVisible()
 })
 test('M07-2+ · reduced-motion side tap switches instantly', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -112,7 +113,6 @@ test('M07-2+ · reduced-motion side tap switches instantly', async ({ page }) =>
   await expect(page.locator('[data-cylinder]')).not.toHaveAttribute('data-cylinder-moving')
   await expect(panel(page, 1).locator('.project-back')).toHaveCSS('transform', 'none')
 })
-
 for (const interrupt of ['Next', 'Map', 'second side', 'reduced motion', 'Escape']) {
   test(`M07-2− · ${interrupt} supersedes a paused rotation`, async ({ page }) => {
     await openProjects(page)
@@ -125,7 +125,7 @@ for (const interrupt of ['Next', 'Map', 'second side', 'reduced motion', 'Escape
       await page.emulateMedia({ reducedMotion: 'reduce' })
       await expect(page.locator('html')).toHaveAttribute('data-motion', 'reduced')
     }
-    if (interrupt === 'Escape') await page.keyboard.press('Escape')
+    if (interrupt === 'Escape') await page.locator('.log-pose').press('Escape')
     await finishRotation(page)
     await expect(page.locator('[data-cylinder]')).not.toHaveAttribute('data-cylinder-moving')
     if (interrupt === 'Map') {

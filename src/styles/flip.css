@@ -1,17 +1,20 @@
 [data-project-turn] {
+  --turn-duration: 420ms;
   display: grid;
   transform-style: preserve-3d;
-  transition: transform 420ms ease-in-out;
+  transition: transform var(--turn-duration) ease-in-out;
 }
 [data-project-turn] > div {
   grid-area: 1 / 1;
   backface-visibility: hidden;
+  transition: visibility 0s calc(var(--turn-duration) / 2);
 }
+[data-project-turn='front'] > .project-back, [data-project-turn='back'] > .project-front,
+[data-project-flip] > li[data-cylinder-role='side'] [data-project-links] { visibility: hidden; }
 [data-project-turn='back'], [data-project-turn] > .project-back { transform: rotateY(180deg); }
 /* The cylinder's own hit box otherwise covers its tilted, recessed panels. */
 [data-project-flip] { pointer-events: none; }
 [data-project-flip] > li { pointer-events: auto; cursor: pointer; }
-
 @media (prefers-reduced-motion: reduce) {
   [data-cylinder][data-project-flip] {
     --project-flip-reduced: 1;
@@ -23,9 +26,5 @@
   [data-project-flip] > li[data-cylinder-role='side'] :is(.project-front > :not(h3), .project-back, [data-project-links]) {
     display: none;
   }
-  [data-project-turn], [data-project-turn] > .project-back { transform: none; transition: none; }
-  [data-project-turn='front'] > .project-back, [data-project-turn='back'] > .project-front {
-    visibility: hidden;
-    opacity: 0;
-  }
+  [data-project-turn], [data-project-turn] > :is(.project-front, .project-back) { transform: none; transition: none; }
 }
