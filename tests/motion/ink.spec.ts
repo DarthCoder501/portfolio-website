@@ -46,7 +46,7 @@ test('M04-1+ · local mask, deliberate tap and keyboard toggle, and exact Wanted
   await expect(guardian.locator('ul li').first()).toContainText('Improved F1 by 10%')
 })
 
-test('M04-1− · Map activation settles ink and keeps native navigation', async ({ page }, info) => {
+test('M04-1− · Map activation settles ink and opens the voyage map', async ({ page }, info) => {
   test.skip(info.project.name === 'iphone', 'Requires a hovering mouse')
   await page.goto('/#experience')
   const first = portrait(page)
@@ -54,7 +54,7 @@ test('M04-1− · Map activation settles ink and keeps native navigation', async
   await expect(first).toHaveAttribute('data-ink-pointer', '')
   await page.locator('.log-pose').click({ trial: true })
   await page.locator('.log-pose').press('Enter')
-  await expect(page).toHaveURL(/#voyage-route$/)
+  await expect(page.getByRole('dialog', { name: 'Grand Line Voyage Map' })).toBeVisible()
   await expect(first).not.toHaveAttribute('data-ink-pointer')
 })
 
