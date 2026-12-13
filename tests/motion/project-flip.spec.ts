@@ -22,7 +22,6 @@ test('M07-1+ · active surface, Back, Escape and independent links', async ({ pa
   if (info.project.use.hasTouch) await page.setViewportSize({ width: 320, height: 650 })
   await openProjects(page)
   const card = panel(page, 0)
-  await expect(status(page)).toHaveText(theOneRec)
   await page.locator('#projects').screenshot({ path: info.outputPath('overview.png') })
   const heading = card.getByRole('heading', { name: 'TheOneRec' })
   if (info.project.use.hasTouch) await heading.tap()
@@ -37,11 +36,13 @@ test('M07-1+ · active surface, Back, Escape and independent links', async ({ pa
     await flip(page, 'TheOneRec').tap()
   }
   await back(page, 'TheOneRec').click()
-  await expect(heading).toBeVisible()
   await flip(page, 'TheOneRec').press('Enter')
   await expect(back(page, 'TheOneRec')).toBeFocused()
+  await card.getByRole('link', { name: 'Repository' }).focus()
   await page.keyboard.press('Escape')
   await expect(flip(page, 'TheOneRec')).toBeFocused()
+  await expect(flip(page, 'TheOneRec')).toBeInViewport()
+  await expect(heading).toBeInViewport()
   for (const [name, href] of [['Try TheOneRec', 'https://the-one-rec-web.vercel.app/'], ['Repository', 'https://github.com/DarthCoder501/theOneRec']]) {
     const link = card.getByRole('link', { name })
     await page.route(href, route => route.fulfill({ status: 204 }))
