@@ -68,16 +68,15 @@ it('M04-1− · settles on interruption and releases work after asset failure or
   mountPosters(document, events)
   const toggle = document.querySelector('button')!
   const map = document.querySelector('a')!
-  map.addEventListener('click', event => event.stopPropagation())
-  move()
-  intersection.notify(true)
-  document.querySelector('p')!.click()
+  const key = (k: string) => map.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }))
+  for (const type of ['click', 'keydown']) map.addEventListener(type, event => event.stopPropagation())
+  move(); intersection.notify(true); document.querySelector('p')!.click(); key('Tab')
   expect(portrait.dataset.inkPointer).toBe('')
   const interrupts = [
     () => intersection.notify(false), () => portrait.dispatchEvent(new Event('pointerleave')),
     () => events.emit('motion:change', { reduced: true }), () => events.emit('visibility:change', { hidden: true }),
     () => events.emit('route:select', { islandId: 'about', source: 'map' }), () => events.emit('effect:cancel', { cause: 'route' }),
-    () => map.click(),
+    () => map.click(), () => key('Enter'), () => key(' '),
   ]
   for (const interrupt of interrupts) {
     move()
@@ -87,8 +86,7 @@ it('M04-1− · settles on interruption and releases work after asset failure or
   toggle.click()
   color.dispatchEvent(new Event('load'))
   expect(portrait.dataset.ink).toBe('color')
-  toggle.click()
-  move()
+  toggle.click(); move()
   Reflect.set(color, 'naturalWidth', 0)
   color.dispatchEvent(new Event('error'))
   move()
@@ -105,8 +103,7 @@ it('M04-1− · settles on interruption and releases work after asset failure or
   move()
   expect([portrait.dataset.ink, portrait.dataset.inkPointer]).toEqual([undefined, undefined])
   portrait.dataset.inkPointer = ''
-  map.click()
-  events.emit('motion:change', { reduced: true })
+  map.click(); key('Enter'); events.emit('motion:change', { reduced: true })
   expect(portrait.dataset.inkPointer).toBe('')
 })
 

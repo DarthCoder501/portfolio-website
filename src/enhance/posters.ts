@@ -65,9 +65,12 @@ export function mountPosters(root: Document, events: VoyageEventBus) {
     events.on('route:select', settle),
     events.on('effect:cancel', ({ cause }) => { if (cause === 'dispose') dispose(); else settle() }),
   ]
-  root.addEventListener('click', event => {
+  const onPose = (event: Event) => {
+    if (event.type === 'keydown' && (event as KeyboardEvent).key !== 'Enter' && (event as KeyboardEvent).key !== ' ') return
     if ((event.target as Element).closest('.log-pose')) settle()
-  }, { ...options, capture: true })
+  }
+  root.addEventListener('click', onPose, { ...options, capture: true })
+  root.addEventListener('keydown', onPose, { ...options, capture: true })
 
   function dispose() {
     settle()
