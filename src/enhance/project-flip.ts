@@ -53,13 +53,13 @@ export function mount({ root, events }: EnhancementContext): EnhancementHandle |
       return { turn, front, back, title }
     })
 
-    function render(focus = false) {
+    function render(focus?: FocusOptions) {
       const [visible, hidden] = state.face === 'front' ? buttons : [buttons[1], buttons[0]]
       const { title } = cards[state.activeIndex]
       buttons[0].setAttribute('aria-label', `Flip to Devil Fruit card for ${title}`)
       buttons[1].setAttribute('aria-label', `Show overview for ${title}`)
       visible.hidden = false
-      if (focus || group.contains(doc.activeElement)) visible.focus({ preventScroll: true })
+      if (focus || group.contains(doc.activeElement)) visible.focus(focus ?? { preventScroll: true })
       hidden.hidden = true
       cards.forEach(({ turn, front, back }, index) => {
         const active = index === state.activeIndex
@@ -72,9 +72,9 @@ export function mount({ root, events }: EnhancementContext): EnhancementHandle |
         }
       })
     }
-    function toggle() {
+    function toggle(event?: Event) {
       state = toggleFace(state)
-      render(true)
+      render({ preventScroll: event?.currentTarget !== list })
     }
     const select = (event: Event) => {
       const { nextIndex, trigger } = (event as CustomEvent<ProjectSelectionChange>).detail
@@ -90,7 +90,7 @@ export function mount({ root, events }: EnhancementContext): EnhancementHandle |
       const index = panels.findIndex(panel => panel.contains(event.target as Element))
       if (index < 0) return
       if (index === state.activeIndex) {
-        if (state.pendingSideFlipToken === null) toggle()
+        if (state.pendingSideFlipToken === null) toggle(event)
         else cancel()
         return
       }
@@ -104,7 +104,7 @@ export function mount({ root, events }: EnhancementContext): EnhancementHandle |
         state = next
         render()
       } })
-      render(true)
+      render({ preventScroll: false })
     }, listeners)
     doc.addEventListener('keydown', event => {
       if (event.key !== 'Escape' || event.defaultPrevented || mapOpen()) return

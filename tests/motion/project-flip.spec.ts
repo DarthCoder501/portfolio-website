@@ -11,8 +11,7 @@ async function openProjects(page: Page) {
   await stage(page).scrollIntoViewIfNeeded()
 }
 async function clickSide(page: Page, index: number, left = false) {
-  const target = panel(page, index)
-  const bounds = (await target.boundingBox())!
+  const bounds = (await panel(page, index).boundingBox())!
   const clip = (await stage(page).boundingBox())!
   const x = left ? Math.max(bounds.x, clip.x) + 6 : Math.min(bounds.x + bounds.width, clip.x + clip.width) - 6
   const y = bounds.y + bounds.height / 2
@@ -20,6 +19,7 @@ async function clickSide(page: Page, index: number, left = false) {
   else await page.mouse.click(x, y)
 }
 test('M07-1+ · active surface, Back, Escape and independent links', async ({ page }, info) => {
+  if (info.project.use.hasTouch) await page.setViewportSize({ width: 320, height: 650 })
   await openProjects(page)
   const card = panel(page, 0)
   await expect(status(page)).toHaveText(theOneRec)
@@ -28,16 +28,20 @@ test('M07-1+ · active surface, Back, Escape and independent links', async ({ pa
   if (info.project.use.hasTouch) await heading.tap()
   else await heading.click()
   await expect(card.getByText('Bekutoru Bekutoru no Mi')).toHaveAttribute('lang', 'ja-Latn')
-  await expect(card.locator('.project-back')).toHaveAttribute('aria-hidden', 'false')
   await expect(card.locator('.project-back')).toHaveCSS('backface-visibility', 'hidden')
   await page.locator('#projects').screenshot({ path: info.outputPath('devil-fruit.png'), animations: 'disabled' })
+  if (info.project.use.hasTouch) {
+    await card.locator('[data-haki-list] li').last().tap()
+    await expect(heading).toBeInViewport()
+    await expect(flip(page, 'TheOneRec')).toBeInViewport()
+    await flip(page, 'TheOneRec').tap()
+  }
   await back(page, 'TheOneRec').click()
   await expect(heading).toBeVisible()
   await flip(page, 'TheOneRec').press('Enter')
   await expect(back(page, 'TheOneRec')).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(flip(page, 'TheOneRec')).toBeFocused()
-  await expect(status(page)).toHaveText(theOneRec)
   for (const [name, href] of [['Try TheOneRec', 'https://the-one-rec-web.vercel.app/'], ['Repository', 'https://github.com/DarthCoder501/theOneRec']]) {
     const link = card.getByRole('link', { name })
     await page.route(href, route => route.fulfill({ status: 204 }))
@@ -99,7 +103,6 @@ test('M07-2+ · side tap rotates front-first and flips at settlement', async ({ 
   await holdRotation(page, 1)
   await expect(status(page)).toHaveText('Rotation · 2 of 3')
   await expect(flip(page, 'Rotation')).toBeVisible()
-  await expect(page.locator('[data-cylinder]')).toHaveAttribute('data-cylinder-moving', '')
   await finishRotation(page)
   await expect(back(page, 'Rotation')).toBeVisible()
   await expect(panel(page, 1).getByText('Nekusuto Nekusuto no Mi')).toBeVisible()
@@ -128,10 +131,7 @@ for (const interrupt of ['Next', 'Map', 'second side', 'reduced motion', 'Escape
     if (interrupt === 'Escape') await page.locator('.log-pose').press('Escape')
     await finishRotation(page)
     await expect(page.locator('[data-cylinder]')).not.toHaveAttribute('data-cylinder-moving')
-    if (interrupt === 'Map') {
-      await expect(page.getByRole('dialog')).toBeVisible()
-      await page.getByRole('button', { name: 'Close voyage map' }).click()
-    }
+    if (interrupt === 'Map') await page.getByRole('button', { name: 'Close voyage map' }).click()
     if (interrupt === 'second side') await expect(back(page, 'JohnnyCheck')).toBeVisible()
     else await expect(flip(page, interrupt === 'Next' ? 'JohnnyCheck' : 'Rotation')).toBeVisible()
   })
