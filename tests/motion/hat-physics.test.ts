@@ -15,10 +15,8 @@ describe('M06-1+ · bounded 2D momentum, AABB reflection, energy decay and re-fl
     expect(dragCheck.step(16, VIEWPORT).status).toBe('idle')
     dragCheck.fling({ vx: 200, vy: -100, angularVelocity: 100 })
     const s = dragCheck.step(16, VIEWPORT), expLin = Math.exp(-2 * 0.016), expAng = Math.exp(-4 * 0.016)
-    expect([s.vx, s.vy, s.x, s.y, s.angularVelocity, s.angle]).toEqual([
-      200 * expLin, -100 * expLin, 100 + 200 * expLin * 0.016, 100 - 100 * expLin * 0.016,
-      100 * expAng, 10 + 100 * expAng * 0.016,
-    ])
+    expect(s).toMatchObject({ vx: 200 * expLin, vy: -100 * expLin, x: 100 + 200 * expLin * 0.016,
+      y: 100 - 100 * expLin * 0.016, angularVelocity: 100 * expAng, angle: 10 + 100 * expAng * 0.016 })
 
     const engine = createHatPhysics({ x: 100, y: 180 })
     let prev = engine.fling(42)
@@ -33,11 +31,12 @@ describe('M06-1+ · bounded 2D momentum, AABB reflection, energy decay and re-fl
     expect(engine.fling()).toMatchObject({ status: 'flying', elapsedMs: 0, vx: s1.vx, vy: s1.vy })
   })
 
-  test('reflects along penetration normal with strict energy loss on all 4 obstacle faces, 4 walls, ties, zero-normal & duration cap', () => {
+  test('reflects along the contact normal with strict energy loss', () => {
     const obs: Rect = { left: 200, top: 200, right: 300, bottom: 300 }
     for (const [x, y, vx, vy, axis, sign, pos] of [
       [150, 226, 300, 0, 'vx', -1, [152, 226]], [302, 226, -300, 0, 'vx', 1, [300, 226]],
       [226, 150, 0, 300, 'vy', -1, [226, 152]], [226, 302, 0, -300, 'vy', 1, [226, 300]],
+      [150, 150, 300, 300, 'vx', -1, [152, 152]], [226, 150, 100, 300, 'vy', -1, [226 + 2 / 3, 152]],
     ] as const) {
       const e = createHatPhysics({ x, y }, { drag: 0, angularDrag: 0, restitution: 0.5 })
       const start = e.fling({ vx, vy, angularVelocity: 200 }), after = e.step(16, VIEWPORT, [obs])
@@ -45,10 +44,10 @@ describe('M06-1+ · bounded 2D momentum, AABB reflection, energy decay and re-fl
         .toEqual([sign, 150, 100, pos[0], pos[1]])
       expect(energy(after)).toBeLessThan(energy(start))
     }
-    // Zero-normal overlap separates without damping; exact touching edges do not collide; tie-breaks resolve deterministically
     for (const [x, y, vx, vy, ex, ey] of [
       [160, 226, 0, 100, 152, 227.6], [290, 226, 0, 100, 300, 227.6], [226, 160, 100, 0, 227.6, 152], [226, 290, 100, 0, 227.6, 300],
       [152, 226, 0, 100, 152, 227.6], [300, 226, 0, 100, 300, 227.6], [226, 152, 100, 0, 227.6, 152], [226, 300, 100, 0, 227.6, 300],
+      [152, 226, -100, 0, 150.4, 226], [144, 292, 1000, 1000, 160, 308],
     ] as const) {
       const e = createHatPhysics({ x, y }, { drag: 0, angularDrag: 0, restitution: 0.5 })
       e.fling({ vx, vy, angularVelocity: 80 })
@@ -56,28 +55,24 @@ describe('M06-1+ · bounded 2D momentum, AABB reflection, energy decay and re-fl
       expect([after.x, after.y, after.vx, after.vy, after.angularVelocity]).toEqual([ex, ey, vx, vy, 80])
     }
     expect(createHatPhysics({ x: 162, y: 162 }).clampToBounds(VIEWPORT, [obs])).toMatchObject({ x: 152, y: 162 })
-    expect(createHatPhysics({ x: 226, y: 226 }).clampToBounds(VIEWPORT, [{ left: 200, top: 100, right: 300, bottom: 400 }])).toMatchObject({ x: 152, y: 226 })
-    expect(createHatPhysics({ x: 226, y: 226 }).clampToBounds(VIEWPORT, [{ left: 100, top: 200, right: 400, bottom: 300 }])).toMatchObject({ x: 226, y: 152 })
-
-    for (const [x, y, vx, vy, axis, sign] of [
-      [18, 100, -300, 0, 'vx', 1], [566, 100, 300, 0, 'vx', -1], [100, 22, 0, -300, 'vy', 1], [100, 370, 0, 300, 'vy', -1],
+    for (const [x, y, vx, vy, axis, sign, ex, ey] of [
+      [18, 100, -300, 0, 'vx', 1, 16, 100], [566, 100, 300, 0, 'vx', -1, 568, 100],
+      [100, 22, 100, -300, 'vy', 1, 100 + 2 / 3, 20], [100, 370, 0, 300, 'vy', -1, 100, 372],
     ] as const) {
       const e = createHatPhysics({ x, y }, { drag: 0, angularDrag: 0, restitution: 0.6 })
       const start = e.fling({ vx, vy, angularVelocity: 100 }), after = e.step(16, VIEWPORT)
-      expect([Math.sign(after[axis]), Math.round(Math.abs(after[axis])), Math.round(after.angularVelocity)]).toEqual([sign, 180, 60])
+      expect([Math.sign(after[axis]), Math.abs(after[axis]), after.angularVelocity, after.x, after.y]).toEqual([sign, 180, 60, ex, ey])
       expect(energy(after)).toBeLessThan(energy(start))
     }
-    // Exact arrival at wall boundary (body.x === min/max) and zero-normal outside do not reflect
-    for (const [x, y, vx, vy] of [[17.6, 100, -100, 0], [566.4, 100, 100, 0], [10, 100, 0, 100], [580, 100, 0, 100]] as const) {
+    for (const [x, y, vx, vy] of [[18, 100, -125, 0], [100, 22, 0, -125], [10, 100, 0, 100], [580, 100, 0, 100]] as const) {
       const e = createHatPhysics({ x, y }, { drag: 0, angularDrag: 0, restitution: 0.5 })
       e.fling({ vx, vy, angularVelocity: 80 })
       expect(e.step(16, VIEWPORT)).toMatchObject({ vx, vy, angularVelocity: 80 })
     }
-    const cap = createHatPhysics({ x: 100, y: 100 }, { drag: 0, maxFlightMs: 64, maxDtMs: 32, minSpeed: 50 })
+    const cap = createHatPhysics({ x: 100, y: 100 }, { drag: 0, maxFlightMs: 64, minSpeed: 50 })
     cap.fling({ vx: 50, vy: 0, angularVelocity: 0 }); expect(cap.step(32, VIEWPORT).status).toBe('settled')
-    const cap2 = createHatPhysics({ x: 100, y: 100 }, { drag: 0, maxFlightMs: 64, maxDtMs: 32, minSpeed: 24 })
-    cap2.fling({ vx: 100, vy: 0, angularVelocity: 0 })
-    expect(cap2.step(32, VIEWPORT).status).toBe('flying'); expect(cap2.step(32, VIEWPORT)).toMatchObject({ status: 'settled', elapsedMs: 64 })
+    cap.fling({ vx: 100, vy: 0, angularVelocity: 0 })
+    expect(cap.step(32, VIEWPORT).status).toBe('flying'); expect(cap.step(32, VIEWPORT)).toMatchObject({ status: 'settled', elapsedMs: 64 })
   })
 })
 
@@ -89,20 +84,34 @@ describe('M06-1− · extreme dt spikes, degenerate obstacles and shrunken viewp
     ]
     const engine = createHatPhysics({ x: 60, y: 100 }, { drag: 0, maxDtMs: 32 })
     const flying = engine.fling({ vx: 400, vy: 0, angularVelocity: 120 })
-    expect(engine.step(0, VIEWPORT)).toBe(flying)
-    expect(engine.step(-10, VIEWPORT)).toBe(flying)
-    expect(engine.step(Number.NaN, VIEWPORT)).toBe(flying)
+    for (const dt of [0, -10, NaN]) expect(engine.step(dt, VIEWPORT)).toBe(flying)
     const spiked = engine.step(5000, VIEWPORT, degenerate)
     expect(spiked).toMatchObject({ elapsedMs: 32, vx: 400, y: 100 }); expect(spiked.x).toBeCloseTo(60 + 400 * 0.032, 6)
     expect(engine.clampToBounds({ left: 10, top: 10, right: 40, bottom: 30 })).toMatchObject({ x: 10, y: 10 })
     const obs: Rect = { left: 140, top: 80, right: 200, bottom: 140 }
     const inv = createHatPhysics({ x: 150, y: 90 }).clampToBounds({ left: 300, top: 250, right: 100, bottom: 50 }, [obs])
     expect(inv.x >= 100 && inv.y >= 50 && !intersects(inv.x, inv.y, 48, 48, obs)).toBe(true)
+    const thin = { left: 149, top: 90, right: 150, bottom: 101 }
+    const sweep = createHatPhysics({ x: 100, y: 100 }, { drag: 0 })
+    sweep.fling({ vx: 600, vy: 100, angularVelocity: 0 })
+    expect(sweep.step(5000, VIEWPORT, [thin])).toMatchObject({ elapsedMs: 32, x: 101, y: 100 + 1 / 6, vx: -432, vy: 100 })
+  })
+
+  test('separates overlapping obstacles deterministically and settles', () => {
+    const obstacles = [{ left: 200, top: 200, right: 300, bottom: 300 }, { left: 280, top: 200, right: 380, bottom: 300 }]
+    const run = (rects: Rect[]) => {
+      const e = createHatPhysics({ x: 270, y: 226 }, { maxFlightMs: 48, drag: 0 })
+      e.fling({ vx: 0, vy: 100, angularVelocity: 0 })
+      return Array.from({ length: 3 }, () => e.step(16, VIEWPORT, rects))
+    }
+    const frames = run(obstacles); expect(frames).toEqual(run([...obstacles].reverse()))
+    expect(frames.every(s => obstacles.every(r => !intersects(s.x, s.y, 48, 48, r)))).toBe(true)
+    expect(frames[2].status).toBe('settled')
   })
 })
 
 describe('M06-2+ · exclusion-zone settling keeps resting coordinates clear of interactive controls', () => {
-  test('relocates hat to nearest valid side (L/R/T/B), ignores degenerate exclusions, uses all 4 corner fallbacks or clamped bounds', () => {
+  test('uses the nearest clear position, ignoring degenerate exclusions', () => {
     const copyEmail: Rect = { left: 200, top: 200, right: 320, bottom: 260 }
     for (const [x, y, ex, ey] of [[175, 210, 152, 210], [295, 210, 320, 210], [240, 180, 240, 152], [240, 235, 240, 260]] as const) {
       const e = createHatPhysics({ x, y }, { minSpeed: 500 })
@@ -110,13 +119,17 @@ describe('M06-2+ · exclusion-zone settling keeps resting coordinates clear of i
       expect(e.step(16, VIEWPORT, [], [copyEmail])).toMatchObject({ status: 'settled', x: ex, y: ey })
     }
     expect(createHatPhysics({ x: 230, y: 210 }).clampToBounds(VIEWPORT, [], [{ left: 240, top: 200, right: 240, bottom: 250 }])).toMatchObject({ x: 230, y: 210 })
-    // Multi-exclusion blocks direct sides -> falls back to nearest free viewport corner (TL, TR, BL, BR)
-    const box: Rect = { left: 200, top: 160, right: 300, bottom: 240 }
-    expect(createHatPhysics({ x: 210, y: 170 }).clampToBounds(VIEWPORT, [], [box, { left: 100, top: 100, right: 500, bottom: 300 }])).toMatchObject({ x: 16, y: 20 })
-    expect(createHatPhysics({ x: 280, y: 170 }).clampToBounds(VIEWPORT, [], [box, { left: 0, top: 0, right: 500, bottom: 300 }])).toMatchObject({ x: 568, y: 20 })
-    expect(createHatPhysics({ x: 210, y: 220 }).clampToBounds(VIEWPORT, [], [box, { left: 100, top: 0, right: 500, bottom: 300 }])).toMatchObject({ x: 16, y: 372 })
-    expect(createHatPhysics({ x: 280, y: 220 }).clampToBounds(VIEWPORT, [], [box, { left: 0, top: 0, right: 500, bottom: 420 }])).toMatchObject({ x: 568, y: 372 })
-    expect(createHatPhysics({ x: 200, y: 200 }).clampToBounds(VIEWPORT, [], [{ left: 0, top: 0, right: 700, bottom: 500 }])).toMatchObject({ x: 200, y: 200 })
+    const crossing = [{ left: 0, top: 0, right: 180, bottom: 420 }, { left: 0, top: 0, right: 616, bottom: 170 }]
+    expect(createHatPhysics({ x: 100, y: 100 }).clampToBounds(VIEWPORT, [], crossing)).toMatchObject({ x: 180, y: 170 })
+    expect(createHatPhysics({ x: 0, y: 0 }).clampToBounds(VIEWPORT, [], [{ left: 0, top: 0, right: 700, bottom: 500 }])).toMatchObject({ x: 16, y: 20 })
+  })
+
+  test('settles clear of all exclusions even when their union blocks all four corners', () => {
+    const zones = [{ left: 200, top: 160, right: 300, bottom: 240 }, { left: 140, top: 90, right: 500, bottom: 330 },
+      { left: 0, top: 0, right: 80, bottom: 420 }, { left: 540, top: 0, right: 616, bottom: 420 }]
+    const e = createHatPhysics({ x: 210, y: 170 })
+    e.fling({ vx: 0, vy: 0, angularVelocity: 0 })
+    expect(e.step(16, VIEWPORT, [], zones)).toMatchObject({ status: 'settled', x: 92, y: 170 })
   })
 })
 
@@ -134,7 +147,6 @@ describe('M06-2− · idempotent mid-flight fling and invalid config fail-fast v
     expect(() => createHatPhysics({ x: 0, y: 0, angle: Number.POSITIVE_INFINITY })).toThrow(/Initial/)
     const ok = createHatPhysics({ x: 20, y: 20 })
     expect(() => ok.fling({ vx: Number.NaN, vy: 0, angularVelocity: 0 })).toThrow(/impulse/)
-    ok.fling(1)
-    expect(() => ok.step(16, { left: Number.NaN, top: 0, right: 100, bottom: 100 })).toThrow(/bounds/)
+    ok.fling(1); expect(() => ok.step(16, { left: Number.NaN, top: 0, right: 100, bottom: 100 })).toThrow(/bounds/)
   })
 })

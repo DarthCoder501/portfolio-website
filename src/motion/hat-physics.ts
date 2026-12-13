@@ -16,7 +16,8 @@ export interface HatPhysicsConfig {
 }
 type ResolvedConfig = Required<HatPhysicsConfig>
 type Limits = { readonly minX: number; readonly maxX: number; readonly minY: number; readonly maxY: number }
-type Body = { x: number; y: number; vx: number; vy: number; angularVelocity: number }
+type Point = { x: number; y: number }
+type Hit = { time: number; x?: number; y?: number }
 
 export interface HatPhysicsEngine {
   getState(): HatState
@@ -30,8 +31,12 @@ function isFiniteRect(r: Rect): boolean {
   return Number.isFinite(r.left) && Number.isFinite(r.top) && Number.isFinite(r.right) && Number.isFinite(r.bottom)
 }
 function isValidRect(r: Rect): boolean { return isFiniteRect(r) && r.right > r.left && r.bottom > r.top }
-function overlaps(x: number, y: number, w: number, h: number, r: Rect): boolean {
-  return x < r.right && x + w > r.left && y < r.bottom && y + h > r.top
+function contains(x: number, y: number, r: Rect): boolean {
+  return x > r.left && x < r.right && y > r.top && y < r.bottom
+}
+function* forbidden(rects: readonly Rect[] | undefined, { width, height }: ResolvedConfig): Generator<Rect> {
+  if (!rects) return
+  for (const r of rects) if (isValidRect(r)) yield { ...r, left: r.left - width, top: r.top - height }
 }
 
 function resolveConfig(config: HatPhysicsConfig = {}): ResolvedConfig {
@@ -58,53 +63,39 @@ function normalizeBounds(bounds: ViewportBounds, w: number, h: number): Limits {
   return { minX: left, maxX: Math.max(left, right - w), minY: top, maxY: Math.max(top, bottom - h) }
 }
 
-function resolveExclusions(
-  startX: number, startY: number, w: number, h: number, limits: Limits, exclusions?: readonly ExclusionRect[],
-): { x: number; y: number } {
-  const x = clamp(startX, limits.minX, limits.maxX), y = clamp(startY, limits.minY, limits.maxY)
-  if (!exclusions) return { x, y }
-  const active = exclusions.filter(isValidRect)
-  const hit = active.find(r => overlaps(x, y, w, h, r))
-  if (!hit) return { x, y }
-  const candidates = [
-    { x: hit.left - w, y }, { x: hit.right, y }, { x, y: hit.top - h }, { x, y: hit.bottom },
-    { x: limits.minX, y: limits.minY }, { x: limits.maxX, y: limits.minY },
-    { x: limits.minX, y: limits.maxY }, { x: limits.maxX, y: limits.maxY },
-  ].filter(p =>
-    p.x >= limits.minX && p.x <= limits.maxX && p.y >= limits.minY && p.y <= limits.maxY &&
-    !active.some(r => overlaps(p.x, p.y, w, h, r)),
-  )
-  if (candidates.length === 0) return { x, y }
-  candidates.sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))
-  return candidates[0]
-}
-
-function bounceAxis(body: Body, axis: 'x' | 'y', min: number, max: number, e: number): void {
-  const vKey = axis === 'x' ? 'vx' : 'vy'
-  if (body[axis] < min) {
-    body[axis] = min
-    if (body[vKey] < 0) { body[vKey] = -body[vKey] * e; body.angularVelocity *= e }
-  } else if (body[axis] > max) {
-    body[axis] = max
-    if (body[vKey] > 0) { body[vKey] = -body[vKey] * e; body.angularVelocity *= e }
-  }
-}
-
-function resolveObstacles(body: Body, cfg: ResolvedConfig, obstacles?: readonly ObstacleRect[]): void {
-  if (!obstacles) return
-  for (const obs of obstacles) {
-    if (!isValidRect(obs) || !overlaps(body.x, body.y, cfg.width, cfg.height, obs)) continue
-    const left = body.x + cfg.width - obs.left, right = obs.right - body.x
-    const top = body.y + cfg.height - obs.top, bottom = obs.bottom - body.y
-    if (Math.min(left, right) <= Math.min(top, bottom)) {
-      if (left <= right) { body.x -= left; if (body.vx > 0) { body.vx = -body.vx * cfg.restitution; body.angularVelocity *= cfg.restitution } }
-      else { body.x += right; if (body.vx < 0) { body.vx = -body.vx * cfg.restitution; body.angularVelocity *= cfg.restitution } }
-    } else if (top <= bottom) {
-      body.y -= top; if (body.vy > 0) { body.vy = -body.vy * cfg.restitution; body.angularVelocity *= cfg.restitution }
-    } else {
-      body.y += bottom; if (body.vy < 0) { body.vy = -body.vy * cfg.restitution; body.angularVelocity *= cfg.restitution }
+function clear(point: Point, { minX, maxX, minY, maxY }: Limits, rects: readonly Rect[]): Point {
+  const x = clamp(point.x, minX, maxX), y = clamp(point.y, minY, maxY)
+  if (!rects.some(r => contains(x, y, r))) return { x, y }
+  // Every free cell is bounded by these edges, including gaps between overlapping rectangles.
+  const xs = rects.flatMap(r => [clamp(r.left, minX, maxX), clamp(r.right, minX, maxX)])
+  const ys = rects.flatMap(r => [clamp(r.top, minY, maxY), clamp(r.bottom, minY, maxY)])
+  let best = { x, y }, distance = Infinity
+  const consider = (cx: number, cy: number) => {
+    const d = Math.hypot(cx - x, cy - y)
+    if (d < distance && !rects.some(r => contains(cx, cy, r))) {
+      best = { x: cx, y: cy }; distance = d
     }
   }
+  for (const cx of xs) consider(cx, y)
+  for (const cy of ys) { consider(x, cy); for (const cx of xs) consider(cx, cy) }
+  return best
+}
+
+function sweep({ x, y }: Point, dx: number, dy: number, b: Limits, rects: readonly Rect[]): Hit | undefined {
+  let hit: Hit | undefined
+  const left = (b.minX - x) / dx, top = (b.minY - y) / dy
+  const tx = Math.max(left, (b.maxX - x) / dx), ty = Math.max(top, (b.maxY - y) / dy)
+  if (tx < 1) hit = { time: tx, x: tx === left ? b.minX : b.maxX }
+  if (ty < (hit?.time ?? 1)) hit = { time: ty, y: ty === top ? b.minY : b.maxY }
+  for (const r of rects) {
+    // A stationary axis spans all times only strictly inside its slab; touching gives NaN.
+    const l = (r.left - x) / dx, rgt = (r.right - x) / dx, t = (r.top - y) / dy, btm = (r.bottom - y) / dy
+    const nearX = Math.min(l, rgt), nearY = Math.min(t, btm), enter = Math.max(nearX, nearY)
+    if (enter >= 0 && enter < Math.min(Math.max(l, rgt), Math.max(t, btm), hit?.time ?? 1)) {
+      hit = nearX >= nearY ? { time: enter, x: nearX === l ? r.left : r.right } : { time: enter, y: nearY === t ? r.top : r.bottom }
+    }
+  }
+  return hit
 }
 
 export function createFlingImpulse(seed: number): FlingImpulse {
@@ -140,29 +131,27 @@ export function createHatPhysics(
       if (state.status !== 'flying' || !Number.isFinite(dtMs) || dtMs <= 0) return state
       const limits = normalizeBounds(bounds, cfg.width, cfg.height)
       const dt = Math.min(dtMs, cfg.maxDtMs), dtSec = dt / 1000, decay = Math.exp(-cfg.drag * dtSec)
-      const vx = state.vx * decay, vy = state.vy * decay
-      const angularVelocity = state.angularVelocity * Math.exp(-cfg.angularDrag * dtSec)
-      const body: Body = { x: state.x + vx * dtSec, y: state.y + vy * dtSec, vx, vy, angularVelocity }
-      const angle = state.angle + body.angularVelocity * dtSec
-      bounceAxis(body, 'x', limits.minX, limits.maxX, cfg.restitution)
-      bounceAxis(body, 'y', limits.minY, limits.maxY, cfg.restitution)
-      resolveObstacles(body, cfg, obstacles)
-      body.x = clamp(body.x, limits.minX, limits.maxX); body.y = clamp(body.y, limits.minY, limits.maxY)
-      const elapsedMs = state.elapsedMs + dt
-      if (Math.hypot(body.vx, body.vy) <= cfg.minSpeed || elapsedMs >= cfg.maxFlightMs) {
-        const resting = resolveExclusions(body.x, body.y, cfg.width, cfg.height, limits, exclusions)
-        state = { status: 'settled', x: resting.x, y: resting.y, vx: 0, vy: 0, angle, angularVelocity: 0, elapsedMs }
-        return state
+      let vx = state.vx * decay, vy = state.vy * decay, angularVelocity = state.angularVelocity * Math.exp(-cfg.angularDrag * dtSec)
+      const angle = state.angle + angularVelocity * dtSec, solids = [...forbidden(obstacles, cfg)]
+      const start = clear(state, limits, solids), dx = vx * dtSec, dy = vy * dtSec
+      const hit = sweep(start, dx, dy, limits, solids), time = hit?.time ?? 1
+      const position = { x: clamp(hit?.x ?? start.x + dx * time, limits.minX, limits.maxX),
+        y: clamp(hit?.y ?? start.y + dy * time, limits.minY, limits.maxY) }
+      if (hit) {
+        if (hit.x !== undefined) vx *= -cfg.restitution
+        else vy *= -cfg.restitution
+        angularVelocity *= cfg.restitution
       }
-      state = { status: 'flying', x: body.x, y: body.y, vx: body.vx, vy: body.vy, angle, angularVelocity: body.angularVelocity, elapsedMs }
+      const elapsedMs = state.elapsedMs + dt
+      state = Math.hypot(vx, vy) <= cfg.minSpeed || elapsedMs >= cfg.maxFlightMs
+        ? { status: 'settled', ...clear(position, limits, [...solids, ...forbidden(exclusions, cfg)]), vx: 0, vy: 0, angle, angularVelocity: 0, elapsedMs }
+        : { status: 'flying', ...position, vx, vy, angle, angularVelocity, elapsedMs }
       return state
     },
     clampToBounds(newBounds, obstacles, exclusions) {
       const limits = normalizeBounds(newBounds, cfg.width, cfg.height)
-      const body: Body = { x: clamp(state.x, limits.minX, limits.maxX), y: clamp(state.y, limits.minY, limits.maxY), vx: 0, vy: 0, angularVelocity: 0 }
-      resolveObstacles(body, cfg, obstacles)
-      const resting = resolveExclusions(body.x, body.y, cfg.width, cfg.height, limits, exclusions)
-      state = { ...state, x: resting.x, y: resting.y }
+      const solids = [...forbidden(obstacles, cfg)]
+      state = { ...state, ...clear(clear(state, limits, solids), limits, [...solids, ...forbidden(exclusions, cfg)]) }
       return state
     },
   }
