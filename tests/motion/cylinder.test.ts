@@ -52,8 +52,8 @@ test('M05-2+ / M05-2− · rapid input, invalid targets, cancellation and dispos
   expect([previous.textContent, next.textContent]).toEqual(['Previous project', 'Next project'])
   expect([list.closest('[data-cylinder-stage=""] > div > [data-cylinder=""]'), mountFixture()]).toEqual([list, undefined])
   expect(Array.from(list.children, el => (el as HTMLElement).style.getPropertyValue('--panel-angle'))).toEqual(['0deg', '120deg', '240deg'])
-  expect(Array.from(list.children, el => [el.getAttribute('data-cylinder-role'), el.firstElementChild?.hasAttribute('inert')]))
-    .toEqual([['active', false], ['side', true], ['side', true]])
+  const roles = () => Array.from(list.children, el => [el.getAttribute('data-cylinder-role'), el.firstElementChild?.hasAttribute('inert')])
+  expect(roles()).toEqual([['active', false], ['side', true], ['side', true]])
   const focus = vi.spyOn(next, 'focus')
   list.querySelector('a')!.focus()
   for (const index of [-1, 99, NaN, 1.5, 3]) rotateTo(index, { onSettled: stale })
@@ -63,8 +63,8 @@ test('M05-2+ / M05-2− · rapid input, invalid targets, cancellation and dispos
   expect(focus).toHaveBeenCalledExactlyOnceWith({ preventScroll: true })
   for (let i = 0; i < 2; i++) next.click()
   expect(focus).toHaveBeenCalledTimes(1)
-  expect([status.textContent, list.style.getPropertyValue('--cylinder-angle'), list.dataset.cylinderMoving])
-    .toEqual(['Rotation · 2 of 3', '120deg', ''])
+  expect([status.textContent, list.style.getPropertyValue('--cylinder-angle'), list.dataset.cylinderMoving, roles()])
+    .toEqual(['Rotation · 2 of 3', '120deg', '', [['side', true], ['active', false], ['side', true]]])
   expect(change.mock.calls.map(([event]) => event.detail)).toEqual([
     { previousIndex: 0, nextIndex: 2, trigger: 'side', targetFace: 'back', transitionToken: 2 },
     { previousIndex: 2, nextIndex: 0, trigger: 'next', targetFace: 'front', transitionToken: 3 },
