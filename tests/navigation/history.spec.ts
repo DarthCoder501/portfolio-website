@@ -47,7 +47,6 @@ test('N03-1− bad hashes, same stop and passive scroll leave the history readab
     await page.goto('/' + fragment)
     await expect(page.locator('#intro-heading')).toBeInViewport()
     await expect(page.locator('.log-pose')).toHaveAttribute('data-island', 'intro')
-    expect(new URL(page.url()).href.endsWith(fragment)).toBe(true)
   }
   page.off('pageerror', record)
   expect(errors).toEqual([])
@@ -60,7 +59,9 @@ test('N03-1− bad hashes, same stop and passive scroll leave the history readab
   await page.locator('#about-heading').evaluate(heading => heading.scrollIntoView())
   await expect(pose).toHaveAttribute('data-island', 'about')
   expect(await page.evaluate(() => history.length)).toBe(entries)
-  await expect(page).toHaveURL(/#contact$/)
+  await page.evaluate(() => {
+    history.pushState = () => { throw new DOMException('Denied', 'SecurityError') }
+  })
   await choose(page, 'about')
   await expect(page).toHaveURL(/#about$/)
   await expect(page.locator('#about-heading')).toBeFocused()

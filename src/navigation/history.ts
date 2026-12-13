@@ -69,7 +69,11 @@ export function mount({ root, events }: EnhancementContext) {
     if (isMap && link.getAttribute('aria-current') === 'location' && (win.location.hash || '#intro') === hash) return
     const heading = doc.getElementById(islandHeadingId(id))
     if (!heading) return
-
+    if (isMap) {
+      // Leave the anchor's native action available if pushState fails.
+      event.stopPropagation()
+      closeMap()
+    }
     const isSkip = id === 'intro' && isSkipSlot
     if (hash !== win.location.hash) {
       try { win.history.pushState(null, '', hash) } catch { return }
@@ -82,11 +86,6 @@ export function mount({ root, events }: EnhancementContext) {
     observedHash = hash
     win.clearTimeout(restoreTimer)
     event.preventDefault()
-    if (isMap) {
-      // Close with the existing dialog control and bypass N02's deferred heading focus.
-      event.stopPropagation()
-      closeMap()
-    }
     jump(id, heading, isMap ? 'map' : isSkip ? 'skip' : 'hash')
   }
 
