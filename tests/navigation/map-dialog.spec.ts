@@ -62,10 +62,13 @@ test('N02-1− Escape and Close restore opener and scroll, inert locks backgroun
   await activate()
   await expect(dialog).toBeVisible()
   await expect(page.locator('main')).toHaveAttribute('inert', '')
+  await expect(page.locator('html')).toHaveCSS('overflow', 'hidden')
+  await page.evaluate(() => window.scrollTo(0, 0))
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
   await expect(pose).toBeFocused()
   await expect(page.locator('main')).not.toHaveAttribute('inert', '')
+  await expect(page.locator('html')).not.toHaveCSS('overflow', 'hidden')
   expect(Math.abs((await page.evaluate(() => window.scrollY)) - savedY)).toBeLessThanOrEqual(2)
 
   await activate()

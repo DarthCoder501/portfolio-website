@@ -90,7 +90,7 @@ test('N01-2− bottom stays at rest and Contact and Map have distinct hit target
     await link.click({ trial: true })
   }
   await page.screenshot({ path: test.info().outputPath('contact-320.png') })
+  await expect(pose).toHaveAttribute('href', '#voyage-route')
   await pose.click()
-  await expect(page).toHaveURL(/#voyage-route$/)
-  await expect(page.getByRole('navigation', { name: 'Voyage route' })).toBeInViewport()
+  await expect(page.getByRole('dialog', { name: 'Grand Line Voyage Map' })).toBeVisible()
 })
