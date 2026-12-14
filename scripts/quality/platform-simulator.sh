@@ -24,8 +24,18 @@ host=$(ipconfig getifaddr en0 || ipconfig getifaddr en1 || true)
 if [ -z "$host" ]; then host=127.0.0.1; fi
 url="http://${host}:4181/"
 npm run preview -- --host 0.0.0.0 --port 4181 --strictPort >/tmp/p03-sim/preview.log 2>&1 &
-for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do curl -sf -o /dev/null "$url" && break; sleep 2; done
-curl -sf -o /dev/null "$url"
+for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+  if curl -sf -o /dev/null "$url"; then break; fi
+  if [ "$host" != "127.0.0.1" ] && curl -sf -o /dev/null "http://127.0.0.1:4181/"; then
+    url="http://127.0.0.1:4181/"
+    break
+  fi
+  sleep 2
+done
+if ! curl -sf -o /dev/null "$url"; then
+  cat /tmp/p03-sim/preview.log >&2 || true
+  exit 7
+fi
 xcrun simctl launch booted com.apple.mobilesafari || true
 opened=0
 for _ in 1 2 3 4 5 6 7 8; do

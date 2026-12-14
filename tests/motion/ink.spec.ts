@@ -21,9 +21,18 @@ test('M04-1+ · local liquid ink reveal, tap toggle, and exact Wanted for text',
   }
   const sheet = page.locator('[data-poster="sju-swe"] .wanted-sheet')
   await expect(first.locator('canvas')).toBeAttached()
-  if (info.project.name === 'iphone') await sheet.tap()
-  else await sheet.dispatchEvent('pointerdown', { clientX: 60, clientY: 60, pointerType: 'mouse' })
+  const box = (await first.boundingBox())!
+  const pointerType = info.project.name === 'iphone' ? 'touch' : 'mouse'
+  await sheet.dispatchEvent('pointerdown', {
+    clientX: box.x + box.width / 2,
+    clientY: box.y + box.height / 2,
+    pointerType,
+  })
   await expect(first).toHaveAttribute('data-ink-pointer', '')
+  if (pointerType === 'touch') {
+    await sheet.dispatchEvent('pointerup', { pointerType })
+    await expect(first).not.toHaveAttribute('data-ink-pointer')
+  }
   const guardian = page.locator('[data-poster="guardian"]')
   await expect(guardian.getByText('Wanted for:', { exact: true })).toBeAttached()
   await expect(guardian.locator('ul li').first()).toContainText('Improved F1 by 10%')
