@@ -27,18 +27,18 @@ test('M09-1+ · straw hat works on all five islands with real collisions, energy
   const hat = page.getByRole('button', { name: 'Fling straw hat' }); await expect(hat).toBeVisible()
   const box = (await hat.boundingBox())!; expect(box.width).toBeGreaterThanOrEqual(44); expect(box.height).toBeGreaterThanOrEqual(44)
   await expect(page.locator('[data-hat-overlay]')).toHaveCSS('pointer-events', 'none')
-  for (const hash of ISLANDS) {
+  let interiorBounce = false
+  for (const [idx, hash] of ISLANDS.entries()) {
     await page.locator(hash).scrollIntoViewIfNeeded(); await expect(hat).toBeVisible()
     if (hash === '#contact') expect([await hitSafe(page, '#copy-email'), await hitSafe(page, '.log-pose'), await hitSafe(page, '#contact li a')]).toEqual([true, true, true])
-    const run = await sampleFlight(page, '7')
+    const run = await sampleFlight(page, ['1800', '1000', '1500', '2200', '250'][idx])
     expect([run.status, run.frames.length > 2, run.rect.left >= 0 && run.rect.right <= run.vw + 1 && run.rect.top >= 0 && run.rect.bottom <= run.vh + 1]).toEqual(['settled', true, true])
     const flying = run.frames.slice(0, -1), speeds = flying.slice(1).map((f, i) => Math.hypot(f.x - flying[i].x, f.y - flying[i].y) / Math.max(1, f.t - flying[i].t))
     expect(Math.max(...speeds.slice(0, 10))).toBeGreaterThan(speeds.at(-1)!)
-    if (hash === '#experience') {
-      const dx = run.frames.slice(1).map((f, i) => f.x - run.frames[i].x), dy = run.frames.slice(1).map((f, i) => f.y - run.frames[i].y)
-      expect(dx.some((v, i) => i > 0 && v * dx[i - 1] < 0) || dy.some((v, i) => i > 0 && v * dy[i - 1] < 0)).toBe(true)
-    }
+    const dx = flying.slice(1).map((f, i) => f.x - flying[i].x), dy = flying.slice(1).map((f, i) => f.y - flying[i].y)
+    if (flying.some((f, i) => i > 0 && i < dx.length && ((dx[i] * dx[i - 1] < 0 && f.x > 36 && f.x + 48 < run.vw - 36) || (dy[i] * dy[i - 1] < 0 && f.y > 36 && f.y + 48 < run.vh - 36)))) interiorBounce = true
   }
+  expect(interiorBounce).toBe(true)
   await page.locator('#contact').scrollIntoViewIfNeeded()
   expect([await hitSafe(page, '#copy-email'), await hitSafe(page, '.log-pose'), await hitSafe(page, '#contact li a')]).toEqual([true, true, true])
   await hat.focus(); await page.keyboard.press('Enter'); await expect(hat).toHaveAttribute('data-hat-status', 'flying'); await expect(hat).toHaveCSS('pointer-events', 'none')

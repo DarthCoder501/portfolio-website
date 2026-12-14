@@ -57,7 +57,7 @@ test('M09-1+ · geometry helpers, single mount, deterministic seed/dt, settlemen
   const { events, frames, stepFrame } = setup(), emptyDoc = document.implementation.createHTMLDocument('empty'); emptyDoc.body.remove()
   expect(mount({ key: 'hat', root: emptyDoc, events })).toBeUndefined()
   document.body.innerHTML = `<main><h1>Title</h1><section id="contact"><span id="contact-address">a@b.edu</span><button id="copy-email" type="button">Copy</button></section></main>`
-  vi.spyOn(document.querySelector('h1')!, 'getBoundingClientRect').mockReturnValue(box({ left: 200, top: 20, right: 360, bottom: 60 }))
+  vi.spyOn(document.querySelector('h1')!, 'getBoundingClientRect').mockReturnValue(box({ left: 10, top: 342, right: 120, bottom: 370 }))
   vi.spyOn(document.querySelector('#contact-address')!, 'getBoundingClientRect').mockReturnValue(box({ left: 0, top: 340, right: 80, bottom: 396 }))
   vi.spyOn(document.querySelector('#copy-email')!, 'getBoundingClientRect').mockReturnValue(box({ left: 200, top: 340, right: 300, bottom: 390 }))
   const addSpy = vi.spyOn(window, 'addEventListener'), handle = mount({ key: 'hat', root: document.body, events })!; handles.push(handle)
@@ -67,8 +67,9 @@ test('M09-1+ · geometry helpers, single mount, deterministic seed/dt, settlemen
   expect([overlay.className, overlay.dataset.hatOverlay, overlay.dataset.motionEffect, button.type, button.className, button.dataset.hatButton, button.getAttribute('aria-label'), button.dataset.hatStatus]).toEqual(['hat-overlay', '', '', 'button', 'hat-button', '', 'Fling straw hat', 'idle'])
   expect([img.className, img.getAttribute('src'), img.alt, img.width, img.height, img.draggable, pos(button)]).toEqual(['hat-art', '/art/islands/straw-hat.svg', '', 48, 32, false, { x: 12, y: 288, angle: 0 }])
 
-  const expected = createHatPhysics({ x: 12, y: 288 }), obs = [{ left: 200, top: 20, right: 360, bottom: 60 }], ex = [{ left: -4, top: 336, right: 84, bottom: 400 }, { left: 196, top: 336, right: 304, bottom: 394 }]
-  expected.fling(2); const e1 = expected.step(16, b, obs, ex), e2 = expected.step(24, b, obs, ex)
+  const expected = createHatPhysics({ x: 12, y: 288 }), unobstructed = createHatPhysics({ x: 12, y: 288 }), obs = [{ left: 10, top: 342, right: 120, bottom: 370 }], ex = [{ left: -4, top: 336, right: 84, bottom: 400 }, { left: 196, top: 336, right: 304, bottom: 394 }]
+  expected.fling(2); unobstructed.fling(2); const e1 = expected.step(16, b, obs, ex), e2 = expected.step(24, b, obs, ex), u1 = unobstructed.step(16, b, [], ex)
+  expect(e1.y).not.toBe(u1.y)
   overlay.dataset.hatSeed = '2'; button.click(); expect([button.dataset.hatStatus, frames.size]).toEqual(['flying', 1])
   button.click(); expect(frames.size).toBe(1); stepFrame(100); expect(pos(button)).toEqual({ x: e1.x, y: e1.y, angle: e1.angle }); stepFrame(124); expect(pos(button)).toEqual({ x: e2.x, y: e2.y, angle: e2.angle })
   let ts = 124; const qSpy = vi.spyOn(document, 'querySelectorAll')
