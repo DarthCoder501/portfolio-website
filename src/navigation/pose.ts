@@ -5,96 +5,28 @@ import { activeIsland } from './active'
 import { poseState } from './bearing'
 import '../styles/pose.css'
 
-const SVG_NS = 'http://www.w3.org/2000/svg'
-
 function buildHandDrawnLogPoseSvg(doc: Document): {
   svg: SVGSVGElement
   needleGroup: SVGGElement
   activeNeedle: SVGPathElement
   restBar: SVGPathElement
 } {
-  const svg = doc.createElementNS(SVG_NS, 'svg')
-  svg.setAttribute('viewBox', '0 0 64 64')
-  svg.setAttribute('width', '68')
-  svg.setAttribute('height', '68')
-  svg.setAttribute('class', 'log-pose-svg')
-  svg.setAttribute('aria-hidden', 'true')
-
-  const make = <K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string>) => {
-    const node = doc.createElementNS(SVG_NS, tag)
-    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v)
-    return node
-  }
-
-  // Exact hand-drawn Log Pose wrist strap, brass collar, mint glass dome & highlights from pose-active.svg
-  svg.append(
-    make('path', {
-      d: 'M5 34q27 8 54 0v16q-27 10-54 0zm4 8h2m42 0h2',
-      fill: '#ad3b35',
-      stroke: '#221e23',
-      'stroke-width': '2.2',
-      'stroke-linecap': 'round',
-      'stroke-linejoin': 'round',
-    }),
-    make('ellipse', {
-      cx: '32',
-      cy: '42',
-      rx: '23',
-      ry: '8',
-      fill: '#c58b53',
-      stroke: '#221e23',
-      'stroke-width': '2.2',
-    }),
-    make('path', {
-      d: 'M11 40C11 5 53 5 53 40c-4 11-38 11-42 0Z',
-      fill: '#b3dcd4',
-      stroke: '#142d40',
-      'stroke-width': '2.2',
-    }),
-    make('path', {
-      d: 'M16 32q3-14 13-15m-8 26q11 4 22 0',
-      fill: 'none',
-      stroke: '#faf1da',
-      'stroke-width': '2.6',
-      'stroke-linecap': 'round',
-    }),
-  )
-
-  const needleGroup = make('g', {
-    class: 'log-pose-needle',
-    'aria-hidden': 'true',
-  })
-  const activeNeedle = make('path', {
-    class: 'log-pose-arrow',
-    d: 'M17 29 L29 22 L48 29 L29 36 L33 29 Z',
-    fill: '#932c30',
-    stroke: '#221e23',
-    'stroke-width': '1.4',
-    'stroke-linejoin': 'round',
-  })
-  const restBar = make('path', {
-    class: 'log-pose-rest-bar',
-    d: 'M22 27h20v4H22z',
-    fill: '#80654d',
-    stroke: '#221e23',
-    'stroke-width': '1.4',
-  })
-  restBar.style.display = 'none'
-
-  needleGroup.append(activeNeedle, restBar)
-  svg.append(
-    needleGroup,
-    make('circle', { cx: '32', cy: '29', r: '3.2', fill: '#142d40', stroke: '#faf1da', 'stroke-width': '1' }),
-  )
-
+  const host = doc.createElement('span')
+  host.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="68" height="68" class="log-pose-svg" aria-hidden="true"><path d="M5 34q27 8 54 0v16q-27 10-54 0zm4 8h2m42 0h2" fill="#ad3b35" stroke="#221e23" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="32" cy="42" rx="23" ry="8" fill="#c58b53" stroke="#221e23" stroke-width="2.2"/><path d="M11 40C11 5 53 5 53 40c-4 11-38 11-42 0Z" fill="#b3dcd4" stroke="#142d40" stroke-width="2.2"/><path d="M16 32q3-14 13-15m-8 26q11 4 22 0" fill="none" stroke="#faf1da" stroke-width="2.6" stroke-linecap="round"/><g class="log-pose-needle" aria-hidden="true"><path class="log-pose-arrow" d="M17 29 L29 22 L48 29 L29 36 L33 29 Z" fill="#932c30" stroke="#221e23" stroke-width="1.4" stroke-linejoin="round"/><path class="log-pose-rest-bar" d="M22 27h20v4H22z" fill="#80654d" stroke="#221e23" stroke-width="1.4" style="display:none"/></g><circle cx="32" cy="29" r="3.2" fill="#142d40" stroke="#faf1da" stroke-width="1"/></svg>'
+  const svg = host.firstElementChild as SVGSVGElement
+  const needleGroup = svg.querySelector('.log-pose-needle') as SVGGElement
+  const activeNeedle = svg.querySelector('.log-pose-arrow') as SVGPathElement
+  const restBar = svg.querySelector('.log-pose-rest-bar') as SVGPathElement
   return { svg, needleGroup, activeNeedle, restBar }
 }
 
 function directionArrow(direction: ScrollDirection | null): string {
-  if (direction === 'right') return '→'
-  if (direction === 'left') return '←'
-  if (direction === 'down') return '↓'
-  return ''
+  const arrows: Record<ScrollDirection, string> = {
+    right: '→',
+    left: '←',
+    down: '↓',
+  }
+  return direction ? arrows[direction] : ''
 }
 
 export function mount({ root, events }: EnhancementContext) {
@@ -124,10 +56,8 @@ export function mount({ root, events }: EnhancementContext) {
   tag.className = 'log-pose-tag'
   const stageLabel = doc.createElement('span')
   stageLabel.className = 'log-pose-stage'
-  stageLabel.textContent = 'Departure · Intro'
   const cue = doc.createElement('span')
   cue.className = 'log-pose-cue'
-  cue.textContent = 'Next island: East Blue →'
   tag.append(stageLabel, ' ', cue)
 
   const description = doc.createElement('span')
@@ -149,11 +79,10 @@ export function mount({ root, events }: EnhancementContext) {
   function applyState(
     id: IslandId,
     options?: {
-      islandLabel?: string
-      nextIslandLabel?: string | null
-      direction?: ScrollDirection | null
-      bearing?: number | null
-      isLast?: boolean
+      islandLabel: string
+      nextIslandLabel: string | null
+      direction: ScrollDirection | null
+      bearing: number | null
     },
   ) {
     const state = poseState(id)
@@ -161,12 +90,11 @@ export function mount({ root, events }: EnhancementContext) {
     const nextStop = getNextRouteStop(id)
     link.dataset.island = id
 
-    const isLast = options?.isLast ?? state.degrees === null
-    const bearing = options?.bearing !== undefined ? options.bearing : state.degrees
-    const nextIsland = options?.nextIslandLabel !== undefined ? options.nextIslandLabel : (nextStop?.loreLabel ?? null)
-    const arrow = directionArrow(options?.direction ?? null)
+    const bearing = options ? options.bearing : state.degrees
+    const nextIsland = options ? options.nextIslandLabel : (nextStop?.loreLabel ?? null)
+    const arrow = directionArrow(options ? options.direction : null)
 
-    stageLabel.textContent = options?.islandLabel ?? stop.label
+    stageLabel.textContent = options ? options.islandLabel : stop.label
     cue.textContent = nextIsland
       ? `Next island: ${nextIsland}${arrow ? ` ${arrow}` : ''}`
       : 'Voyage complete'
@@ -176,7 +104,7 @@ export function mount({ root, events }: EnhancementContext) {
       ? `Scroll ${options?.direction ?? 'down'} ${arrow} · Next island: ${nextIsland}`
       : 'Voyage complete · Click Log Pose for Voyage Map'
 
-    if (isLast || bearing === null) {
+    if (bearing === null) {
       activeNeedle.style.display = 'none'
       restBar.style.display = ''
       needleGroup.style.transform = ''
@@ -199,17 +127,10 @@ export function mount({ root, events }: EnhancementContext) {
   }
 
   const onVoyageProgress = (event: Event) => {
-    const detail = (event as CustomEvent<VoyageProgressDetail>).detail
-    if (!detail) return
+    const { islandId, islandLabel, nextIslandLabel, direction, bearing } = (event as CustomEvent<VoyageProgressDetail>).detail
     flythroughDriven = true
-    current = detail.islandId
-    applyState(detail.islandId, {
-      islandLabel: detail.islandLabel,
-      nextIslandLabel: detail.nextIslandLabel,
-      direction: detail.direction,
-      bearing: detail.bearing,
-      isLast: detail.isLast,
-    })
+    current = islandId
+    applyState(islandId, { islandLabel, nextIslandLabel, direction, bearing })
   }
 
   const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(updateFromScroll)

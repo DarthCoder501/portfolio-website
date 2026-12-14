@@ -25,23 +25,89 @@ it('N01-1− renders hand-drawn Log Pose SVG, rotates needle to real voyage bear
   const ids = ['intro', 'about', 'experience', 'projects', 'contact']
   document.body.innerHTML = '<header><nav aria-label="Voyage route"></nav></header>'
     + ids.map(id => `<h2 id="${id}-heading"></h2>`).join('')
+  const tops = [0, 400, 800, 1200, 1600]
+  ids.forEach((id, i) => {
+    vi.spyOn(document.getElementById(`${id}-heading`)!, 'getBoundingClientRect')
+      .mockImplementation(() => ({ top: tops[i] - window.scrollY } as DOMRect))
+  })
   const disconnect = vi.fn()
   const observe = vi.fn()
   vi.stubGlobal('ResizeObserver', class { observe = observe; disconnect = disconnect })
   vi.stubGlobal('scrollY', 0)
+  vi.stubGlobal('innerHeight', 400)
+  vi.spyOn(document.documentElement, 'scrollHeight', 'get').mockReturnValue(2000)
+  const addSpy = vi.spyOn(window, 'addEventListener')
+  const removeSpy = vi.spyOn(window, 'removeEventListener')
   const events = createVoyageEvents()
   const changes = vi.fn()
   events.on('island:change', changes)
   const session = mount({ root: document, key: 'nav', events })
   const link = document.querySelector<HTMLElement>('.log-pose')!
   const needle = link.querySelector('.log-pose-needle') as unknown as SVGGElement
+  const activeNeedle = link.querySelector('.log-pose-arrow') as unknown as SVGPathElement
+  const restBar = link.querySelector('.log-pose-rest-bar') as unknown as SVGPathElement
+  const description = link.querySelector('.log-pose-description') as HTMLElement
   expect(observe).toHaveBeenCalledWith(document.body)
+  expect(addSpy).toHaveBeenCalledWith('scroll', expect.any(Function), { passive: true })
+  expect(addSpy).toHaveBeenCalledWith('resize', expect.any(Function))
   expect(link.getAttribute('href')).toBe('#voyage-route')
-  expect(link.querySelector('svg.log-pose-svg')).not.toBeNull()
+  expect(link.querySelector('.log-pose-charm svg.log-pose-svg')?.getAttribute('viewBox')).toBe('0 0 64 64')
+  expect(link.querySelector('.log-pose-tag')?.textContent).toBe('Departure · Intro Next island: East Blue')
   expect(link.getAttribute('aria-label')).toBe('Departure · Intro Next island: East Blue. Open voyage map.')
+  expect(description.getAttribute('aria-hidden')).toBe('true')
+  expect(description.textContent).toBe('Scroll down  · Next island: East Blue')
   expect(needle.style.transform).toBe('rotate(-45deg)')
+  expect(activeNeedle.style.display).toBe('')
+  expect(restBar.style.display).toBe('none')
+  expect(link.dataset.island).toBe('intro')
+  expect(changes).toHaveBeenLastCalledWith({ islandId: 'intro' })
 
-  // Flythrough progress rotates the hand-drawn Log Pose needle to the scroll direction and shows Next island
+  // Scroll & resize events update island before flythrough takes over
+  vi.stubGlobal('scrollY', 450)
+  window.dispatchEvent(new Event('scroll'))
+  expect(changes).toHaveBeenLastCalledWith({ islandId: 'about' })
+  const countAtAbout = changes.mock.calls.length
+  window.dispatchEvent(new Event('scroll'))
+  expect(changes).toHaveBeenCalledTimes(countAtAbout)
+  vi.stubGlobal('scrollY', 1700)
+  window.dispatchEvent(new Event('resize'))
+  expect(changes).toHaveBeenLastCalledWith({ islandId: 'contact' })
+  expect(link.dataset.resting).toBe('true')
+  expect(link.querySelector('.log-pose-cue')?.textContent).toBe('Voyage complete')
+
+  // Escape dismisses tooltip; non-Escape ignores; focus & pointerenter clear dismissal
+  link.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
+  expect(link.hasAttribute('data-dismissed')).toBe(false)
+  link.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+  expect(link.getAttribute('data-dismissed')).toBe('')
+  link.dispatchEvent(new Event('focus'))
+  expect(link.hasAttribute('data-dismissed')).toBe(false)
+  link.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+  expect(link.getAttribute('data-dismissed')).toBe('')
+  link.dispatchEvent(new Event('pointerenter'))
+  expect(link.hasAttribute('data-dismissed')).toBe(false)
+
+  // Flythrough progress rotates the hand-drawn Log Pose needle for right, down, and left directions
+  document.dispatchEvent(new CustomEvent('voyage:progress', {
+    detail: {
+      depth: 0, slot: 0, totalStages: 10, islandId: 'intro',
+      islandLabel: 'Departure · Intro', nextIslandLabel: 'East Blue', nextIslandId: 'about', direction: 'right', bearing: 0, isLast: false,
+    },
+  }))
+  expect(link.querySelector('.log-pose-cue')?.textContent).toBe('Next island: East Blue →')
+  expect(description.textContent).toBe('Scroll right → · Next island: East Blue')
+  expect(needle.style.transform).toBe('rotate(0deg)')
+
+  document.dispatchEvent(new CustomEvent('voyage:progress', {
+    detail: {
+      depth: 1, slot: 1, totalStages: 10, islandId: 'about',
+      islandLabel: 'East Blue · About', nextIslandLabel: 'Bounty Board', nextIslandId: 'experience', direction: 'down', bearing: 90, isLast: false,
+    },
+  }))
+  expect(link.querySelector('.log-pose-cue')?.textContent).toBe('Next island: Bounty Board ↓')
+  expect(description.textContent).toBe('Scroll down ↓ · Next island: Bounty Board')
+  expect(needle.style.transform).toBe('rotate(90deg)')
+
   document.dispatchEvent(new CustomEvent('voyage:progress', {
     detail: {
       depth: 2, slot: 2, totalStages: 10, islandId: 'experience',
@@ -50,7 +116,15 @@ it('N01-1− renders hand-drawn Log Pose SVG, rotates needle to real voyage bear
   }))
   expect(link.querySelector('.log-pose-stage')?.textContent).toBe('Bounty Board · Experience')
   expect(link.querySelector('.log-pose-cue')?.textContent).toBe('Next island: Grand Line ←')
+  expect(description.textContent).toBe('Scroll left ← · Next island: Grand Line')
   expect(needle.style.transform).toBe('rotate(180deg)')
+
+  // Once flythrough-driven, window scroll/resize no longer emit island:change
+  const countBefore = changes.mock.calls.length
+  vi.stubGlobal('scrollY', 0)
+  window.dispatchEvent(new Event('scroll'))
+  window.dispatchEvent(new Event('resize'))
+  expect(changes).toHaveBeenCalledTimes(countBefore)
 
   // Reaching Raftel parks the needle flat
   document.dispatchEvent(new CustomEvent('voyage:progress', {
@@ -60,13 +134,46 @@ it('N01-1− renders hand-drawn Log Pose SVG, rotates needle to real voyage bear
     },
   }))
   expect(link.getAttribute('aria-label')).toBe('Raftel · Contact Voyage complete. Open voyage map.')
+  expect(description.textContent).toBe('Voyage complete · Click Log Pose for Voyage Map')
   expect(link.dataset.resting).toBe('true')
+  expect(activeNeedle.style.display).toBe('none')
+  expect(restBar.style.display).toBe('')
   expect(needle.style.transform).toBe('')
+
+  // Moving back off Raftel clears resting state
+  document.dispatchEvent(new CustomEvent('voyage:progress', {
+    detail: {
+      depth: 8, slot: 8, totalStages: 10, islandId: 'projects',
+      islandLabel: 'Grand Line · Projects', nextIslandLabel: 'Raftel', nextIslandId: 'contact', direction: 'down', bearing: 90, isLast: false,
+    },
+  }))
+  expect(link.hasAttribute('data-resting')).toBe(false)
+  expect(activeNeedle.style.display).toBe('')
+  expect(restBar.style.display).toBe('none')
 
   session?.dispose()
   expect(disconnect).toHaveBeenCalledOnce()
+  expect(removeSpy).toHaveBeenCalledWith('scroll', expect.any(Function))
+  expect(removeSpy).toHaveBeenCalledWith('resize', expect.any(Function))
   expect(document.querySelector('nav')?.hasAttribute('id')).toBe(false)
   expect(link.isConnected).toBe(false)
+
+  // Listeners are removed on dispose
+  document.dispatchEvent(new CustomEvent('voyage:progress', {
+    detail: {
+      depth: 9, slot: 9, totalStages: 10, islandId: 'contact',
+      islandLabel: 'Raftel · Contact', nextIslandLabel: null, nextIslandId: null, direction: null, bearing: null, isLast: true,
+    },
+  }))
+  expect(link.dataset.island).toBe('projects')
+
+  // Preserves an existing nav id on dispose
+  const nav = document.querySelector('nav')!
+  nav.id = 'custom-route'
+  const session2 = mount({ root: document, key: 'nav', events })
+  expect(document.querySelector<HTMLAnchorElement>('.log-pose')?.getAttribute('href')).toBe('#custom-route')
+  session2?.dispose()
+  expect(nav.id).toBe('custom-route')
 })
 
 it('preserves fallback navigation on missing markup', () => {
