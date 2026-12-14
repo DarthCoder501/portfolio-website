@@ -60,9 +60,16 @@ test('L01-1− keeps unconfirmed awards and credits open and optional items defe
     assert.ok(prerequisite)
     assert.equal(status, 'Deferred')
   }
-  for (const name of ['Poster portraits', 'Island portraits', 'Thousand Sunny', 'Chart and Log Pose', 'Hat and fruit']) {
+  for (const [name, file, attribution] of [
+    ['Poster portraits', 'poster-credits.md', /Eiichiro Oda.*Shueisha.*Toei Animation/],
+    ['Island portraits', 'island-credits.md', /Eiichiro Oda.*Shueisha.*Toei Animation/],
+    ['Thousand Sunny', 'voyage-inventory.md', /Thousand Sunny.*Eiichiro Oda/],
+    ['Chart and Log Pose', 'voyage-inventory.md', /ONE PIECE, volume 12, chapter 105/],
+    ['Hat and fruit', 'island-credits.md', /Luffy’s straw hat/],
+  ]) {
     const [credit, status] = row(assets, name)
-    assert.match(credit, /\]\(\.\.\/art\//)
+    assert.ok(credit.includes(`](../art/${file})`), `${name} credit must link to ${file}`)
+    assert.match(read(`docs/art/${file}`).toString(), attribution, `${name} attribution is required`)
     assert.equal(status, 'Pending Joshua confirmation')
   }
 })
