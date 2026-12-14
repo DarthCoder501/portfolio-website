@@ -1,0 +1,48 @@
+@media (prefers-reduced-motion: no-preference) {
+  #intro[data-departure='opening'] {
+    position: relative;
+  }
+  #intro[data-departure='opening']::before,
+  #intro[data-departure='opening']::after {
+    content: '';
+    position: absolute;
+    inset-block-start: -0.65rem;
+    inset-inline-start: 0;
+    inline-size: min(100%, 21rem);
+    block-size: clamp(4.25rem, 18vw, 5.5rem);
+    border-radius: 50%;
+    pointer-events: none;
+  }
+  #intro[data-departure='opening']::before {
+    background:
+      radial-gradient(ellipse, transparent 8%, #10283c 56%, transparent 72%),
+      repeating-conic-gradient(from 14deg, #255a70 0deg 9deg, #4d8992 9deg 11deg, #142e47 11deg 24deg);
+    background-position: center;
+    mask-image: radial-gradient(ellipse, #000 38%, transparent 71%);
+    animation: departure-streaks 1.55s ease-in both;
+  }
+  #intro[data-departure='opening']::after {
+    background: center / 8rem auto no-repeat url('/art/voyage/sunny.svg');
+    mask-image: radial-gradient(ellipse 4rem 2.5rem, #000 45%, transparent 98%);
+    animation: departure-sunny 1.55s cubic-bezier(.5, .05, .25, 1) both;
+  }
+  [data-departure='opening'] #intro-heading {
+    transform-origin: left center;
+    -webkit-text-fill-color: transparent;
+    animation: departure-flag 320ms 1.45s ease-out both;
+  }
+  @keyframes departure-streaks {
+    from { background-size: 70% 65%; opacity: .72; }
+    75% { opacity: 1; }
+    to { background-size: 185% 160%; opacity: 0; }
+  }
+  @keyframes departure-sunny {
+    from { transform: scale(.12); }
+    76% { opacity: 1; }
+    to { transform: scale(1); opacity: 0; }
+  }
+  @keyframes departure-flag {
+    from { transform: scaleX(.08); opacity: 0; }
+    to { transform: scaleX(1); opacity: 1; }
+  }
+}
