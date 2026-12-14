@@ -39,6 +39,11 @@ test('N01-1− native keys move inside a tall role and passive scroll leaves his
     const y = await page.evaluate(() => scrollY)
     await page.keyboard.press(key)
     await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(y)
+    await expect.poll(() => page.evaluate(async () => {
+      const start = scrollY
+      await new Promise(resolve => setTimeout(resolve, 100))
+      return scrollY === start
+    })).toBe(true)
     await expect(pose).toHaveAttribute('data-island', 'experience')
   }
   await page.locator('#projects-heading').evaluate(heading => {
