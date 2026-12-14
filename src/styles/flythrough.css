@@ -1,0 +1,474 @@
+/* ============================================================================
+   Whole-Page Hand-Painted Storybook 3D Sea Flythrough
+   Multi-directional (right / down / left) ocean voyage guided by the Log Pose.
+   Zero scroll trapping, zero pointer-event leaks from inactive stages.
+   ============================================================================ */
+
+html:has([data-voyage-flythrough]) {
+  overflow-x: clip;
+  overflow-anchor: none;
+}
+
+.voyage-runway {
+  position: relative;
+  inline-size: 100%;
+  block-size: calc(100dvh + (var(--voyage-count, 10) - 1) * 76dvh);
+}
+
+.voyage-viewport {
+  --voyage-depth: 0;
+  --voyage-progress: 0;
+  --voyage-drift-x: 0vw;
+  position: sticky;
+  inset-block-start: 0;
+  inline-size: 100%;
+  block-size: 100dvh;
+  overflow: clip;
+  isolation: isolate;
+}
+
+.voyage-viewport:has(main[data-voyage-island='projects']) {
+  touch-action: pan-y pinch-zoom;
+}
+
+/* ---------- Storybook Painted Grand Line Sea World ---------- */
+.voyage-sea-world {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  background: linear-gradient(
+    180deg,
+    #194862 0%,
+    #2f6f8a 21%,
+    #77b1bd 36%,
+    #e7c894 39%,
+    #266882 40%,
+    #184a63 100%
+  );
+}
+
+.voyage-sky {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  block-size: 40%;
+}
+
+.voyage-sun {
+  position: absolute;
+  inset-inline-start: calc(50% - var(--voyage-drift-x) * 1.1);
+  inset-block-end: -4.25rem;
+  inline-size: 11rem;
+  block-size: 11rem;
+  border-radius: 50%;
+  transform: translateX(-50%);
+  background: #e7aa65;
+  border: 3px solid rgba(37, 30, 26, 0.28);
+  box-shadow: 0 0 0 18px rgba(244, 211, 107, 0.16);
+}
+
+.voyage-clouds {
+  position: absolute;
+  inset-inline: -10%;
+  inset-block-end: 1.5rem;
+  block-size: 6rem;
+  transform: translateX(calc(var(--voyage-drift-x) * -1.4));
+  background:
+    radial-gradient(ellipse 9rem 2.8rem at 18% 72%, rgba(250, 241, 218, 0.48) 75%, transparent 76%),
+    radial-gradient(ellipse 12rem 3.2rem at 80% 65%, rgba(250, 241, 218, 0.44) 75%, transparent 76%),
+    radial-gradient(ellipse 7rem 2.2rem at 68% 82%, rgba(250, 241, 218, 0.36) 75%, transparent 76%),
+    radial-gradient(ellipse 8rem 2.4rem at 28% 85%, rgba(250, 241, 218, 0.36) 75%, transparent 76%);
+}
+
+.voyage-horizon-line {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  block-size: 2.5px;
+  background: #223542;
+  opacity: 0.45;
+}
+
+.voyage-ocean-perspective {
+  position: absolute;
+  inset-block-start: 38.5%;
+  inset-block-end: 0;
+  inset-inline: 0;
+  perspective: 680px;
+  perspective-origin: 50% 0%;
+  overflow: hidden;
+}
+
+.voyage-ocean-plane {
+  position: absolute;
+  inset-inline: -35%;
+  inset-block-start: 0;
+  block-size: 240%;
+  transform-origin: 50% 0%;
+  transform: rotateX(74deg) translateX(calc(var(--voyage-drift-x) * -1.1));
+  background: linear-gradient(180deg, #2d738d 0%, #215b75 34%, #17465e 76%, #11354a 100%);
+}
+
+.voyage-ocean-waves {
+  position: absolute;
+  inset: -40% 0 0;
+  background-image:
+    repeating-linear-gradient(
+      180deg,
+      rgba(250, 241, 218, 0.24) 0px,
+      rgba(194, 229, 235, 0.14) 4px,
+      transparent 5px,
+      transparent 52px
+    ),
+    repeating-radial-gradient(
+      ellipse 130px 16px at 50% 0%,
+      rgba(250, 241, 218, 0.16) 0px,
+      transparent 16px
+    );
+  background-size: 100% 62px, 280px 84px;
+  background-position:
+    calc(var(--voyage-drift-x) * -14) calc(var(--voyage-depth) * 195px),
+    center calc(var(--voyage-depth) * 260px);
+}
+
+.voyage-sea-lane {
+  position: absolute;
+  inset-inline-start: 50%;
+  inset-block: 0;
+  inline-size: min(16rem, 26vw);
+  transform: translateX(-50%);
+  background:
+    linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(244, 211, 107, 0.16) 45%,
+      rgba(250, 241, 218, 0.34) 50%,
+      rgba(244, 211, 107, 0.16) 55%,
+      transparent 100%
+    );
+}
+
+/* A single ship travels between the channels in the poster layout. */
+.voyage-sunny-sail {
+  position: absolute;
+  left: var(--ship-x, 50%);
+  top: var(--ship-y, 87%);
+  display: grid;
+  justify-items: center;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  opacity: 0;
+  transition: opacity 260ms ease;
+}
+
+.voyage-viewport[data-ship-underway] .voyage-sunny-sail {
+  opacity: 0.96;
+}
+
+.voyage-sunny-sail img {
+  display: block;
+  inline-size: clamp(4.5rem, 13vw, 9rem);
+  block-size: auto;
+  filter: drop-shadow(3px 5px 0 rgba(16, 36, 50, 0.45));
+  animation: ship-bob 3.8s ease-in-out infinite;
+}
+
+.voyage-viewport[data-ship-port] .voyage-sunny-sail img {
+  scale: -1 1;
+}
+
+.voyage-ship-wake {
+  inline-size: 9rem;
+  block-size: 0.55rem;
+  margin-block-start: -0.6rem;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(250, 241, 218, 0.72), transparent 72%);
+}
+
+@keyframes ship-bob {
+  0%, 100% { transform: translateY(0) rotate(-1.5deg); }
+  50% { transform: translateY(-6px) rotate(1.5deg); }
+}
+
+/* ---------- 3D Perspective Stage Container (<main>) ---------- */
+main[data-voyage-flythrough] {
+  position: relative;
+  z-index: 10;
+  max-inline-size: none;
+  inline-size: 100%;
+  block-size: 100%;
+  margin: 0;
+  padding: 0;
+  perspective: min(1280px, 94vw);
+  perspective-origin: 50% 42%;
+  transform-style: preserve-3d;
+  /* Prevent <main>'s Z=0 plane from intercepting clicks on nested 3D stages at fullscreen heights */
+  pointer-events: none;
+}
+
+main[data-voyage-flythrough] section#experience,
+main[data-voyage-flythrough] section#experience [data-board='posters'] {
+  display: contents;
+}
+
+main[data-voyage-flythrough] section#experience > #experience-heading {
+  position: fixed;
+  inset-block-start: 4.35rem;
+  inset-inline-start: 50%;
+  z-index: 35;
+  margin: 0;
+  padding: 0.25rem 0.9rem;
+  border: 2px solid var(--ink-dark);
+  border-radius: 4px;
+  background: var(--parchment-light);
+  color: var(--ink-dark);
+  font-family: var(--chart-display);
+  font-size: 0.92rem;
+  font-weight: 700;
+  box-shadow: 3px 3px 0 rgba(20, 32, 44, 0.45);
+  transform: translate3d(-50%, -10px, 0);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 260ms ease, transform 260ms ease;
+}
+
+main[data-voyage-flythrough][data-voyage-island='experience'] section#experience > #experience-heading {
+  opacity: 1;
+  transform: translate3d(-50%, 0, 0);
+}
+
+main[data-voyage-flythrough] section#experience > [data-art-slot='island'] {
+  display: none;
+}
+
+/* ---------- Multi-Directional 3D Flythrough Stages ---------- */
+main[data-voyage-flythrough] [data-voyage-stage] {
+  --delta: calc(var(--slot) - var(--voyage-depth));
+  --ahead: max(0, var(--delta));
+  --behind: max(0, calc(var(--delta) * -1));
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: 50%;
+  inline-size: min(64rem, calc(100vw - 2rem));
+  max-block-size: calc(100dvh - 8.5rem);
+  margin-inline: auto;
+  /* Never trap wheel/trackpad scrolling inside a stage! */
+  overflow: visible;
+  transform-origin: center center;
+  transform:
+    translate3d(
+      calc(var(--enter-x, 0vw) * min(1.3, var(--ahead)) + var(--exit-x, 0vw) * min(1.3, var(--behind))),
+      calc(-50% - var(--ahead) * 11vh + var(--behind) * 9vh),
+      calc(var(--ahead) * -660px + var(--behind) * 260px)
+    )
+    rotateX(calc(min(1, var(--ahead)) * 9deg));
+  opacity: clamp(
+    0,
+    calc(1 - var(--ahead) * 0.48 - var(--behind) * 2.8),
+    1
+  );
+  z-index: calc(25 - var(--slot));
+  will-change: transform, opacity;
+}
+
+/* Guarantee ZERO pointer interception from inactive/passed stages (including Devil Fruit triggers!) */
+main[data-voyage-flythrough] [data-voyage-stage]:not([data-stage-active]),
+main[data-voyage-flythrough] [data-voyage-stage]:not([data-stage-active]) * {
+  pointer-events: none !important;
+}
+
+main[data-voyage-flythrough] [data-voyage-stage][data-poster] {
+  inline-size: min(74rem, calc(100vw - 2rem));
+  max-block-size: calc(100dvh - 10rem);
+  inset-block-start: 53%;
+}
+
+main[data-voyage-flythrough] [data-voyage-stage][data-stage-active] {
+  pointer-events: auto;
+  z-index: 30;
+}
+
+/* ---------- Hand-Inked Parchment Logbook Cards ---------- */
+.voyage-card {
+  position: relative;
+  border: 2.5px solid var(--ink-dark);
+  border-radius: 6px;
+  background:
+    radial-gradient(ellipse 92% 88% at 50% 44%, #faf1da 0%, #efe0be 68%, #dfc99a 100%);
+  color: var(--ink-dark);
+  padding: clamp(1.2rem, 3.2vw, 2.1rem);
+  box-shadow:
+    inset 0 0 0 4px rgba(156, 130, 92, 0.35),
+    inset 0 0 24px rgba(96, 68, 34, 0.16),
+    7px 7px 0 rgba(20, 32, 44, 0.48);
+}
+
+.storybook-chapter {
+  margin: 0 0 0.3rem;
+  font-family: var(--chart-display);
+  font-style: italic;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: #7a231e;
+}
+
+/* Departure: Parchment Logbook Card (with Chopper + Hat inside!) + Cutout Thousand Sunny on the sea */
+.departure-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1.18fr) minmax(0, 0.92fr);
+  align-items: center;
+  gap: clamp(1.25rem, 3vw, 2.25rem);
+}
+
+.departure-stage h1 {
+  margin: 0;
+  font-size: clamp(2rem, 4.4vw, 3.1rem);
+  line-height: 1.08;
+  color: var(--ink-dark);
+}
+
+.departure-pitch {
+  margin: 0 0 0.55rem;
+  font-size: clamp(0.98rem, 1.7vw, 1.1rem);
+  color: var(--ink-sepia);
+}
+
+.departure-roles {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: #1c5470;
+}
+
+.departure-scroll-cue {
+  margin: 1.1rem 0 0;
+  font-family: var(--chart-display);
+  font-style: italic;
+  font-weight: 700;
+  font-size: 0.92rem;
+  color: #7a231e;
+}
+
+.departure-ship-frame {
+  position: relative;
+  display: grid;
+  justify-items: center;
+}
+
+.departure-ship-frame [data-art-slot='voyage'] {
+  margin: 0;
+  inline-size: min(26rem, 100%);
+}
+
+.departure-ship-frame [data-art-slot='voyage'] img {
+  filter: drop-shadow(5px 7px 0 rgba(16, 36, 50, 0.42));
+  animation: ship-bob 4.2s ease-in-out infinite;
+}
+
+/* Island Card Headers */
+.island-stage-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-block-end: 0.85rem;
+  padding-block-end: 0.55rem;
+  border-bottom: 2px dashed #9c825c;
+}
+
+.island-stage-header h2 {
+  margin: 0;
+  font-size: clamp(1.5rem, 3.1vw, 2.1rem);
+  color: var(--ink-dark);
+}
+
+.east-blue-body {
+  display: grid;
+  gap: 0.8rem;
+}
+
+.east-blue-body p {
+  margin: 0;
+  font-size: clamp(0.95rem, 1.55vw, 1.06rem);
+  color: var(--ink-sepia);
+}
+
+/* Recognition / Recent Hauls */
+.recognition-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.85fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.recognition-card h3 {
+  margin: 0 0 0.65rem;
+  color: var(--ink-dark);
+  font-size: 1.25rem;
+  border-bottom: 2px dashed #9c825c;
+  padding-block-end: 0.3rem;
+}
+
+.recognition-card ul {
+  margin: 0;
+  padding-inline-start: 1.2rem;
+  display: grid;
+  gap: 0.5rem;
+  color: var(--ink-sepia);
+}
+
+.recognition-card ul.crew-flags-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.recognition-card ul.crew-flags-list li {
+  padding: 0.28rem 0.72rem;
+  border: 2px solid var(--ink-dark);
+  border-radius: 4px;
+  background: var(--chart-straw);
+  color: var(--ink-dark);
+  font-family: var(--chart-display);
+  font-size: 0.86rem;
+  font-weight: 700;
+  box-shadow: 2px 2px 0 var(--ink-dark);
+}
+
+@media (max-width: 58rem) {
+  .departure-stage {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+  .departure-ship-frame [data-art-slot='voyage'] {
+    inline-size: min(17rem, 78vw);
+  }
+  .recognition-grid {
+    grid-template-columns: 1fr;
+  }
+  .voyage-ship-wake {
+    inline-size: 4rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .voyage-sunny-sail img,
+  .departure-ship-frame [data-art-slot='voyage'] img {
+    animation: none;
+  }
+}
+
+main:not([data-voyage-flythrough]) > section {
+  margin-block-end: 3.5rem;
+}
+
+/* Tall content can be read at a stop, then scrolling chains to the voyage. */
+@media (max-width: 60rem), (max-height: 48rem) {
+  main[data-voyage-flythrough] [data-voyage-stage][data-stage-active] {
+    overflow-y: auto;
+  }
+}

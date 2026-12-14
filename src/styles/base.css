@@ -2,23 +2,206 @@
 @import './typography.css';
 @import './motion-preferences.css';
 
-:root {
-  color: var(--chart-ink);
-  background: var(--chart-surface);
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
 }
 
+html {
+  background: var(--sea-water-mid);
+  color: var(--ink-dark);
+}
+
+body {
+  margin: 0;
+  min-block-size: 100dvh;
+  background:
+    linear-gradient(180deg, #1c4c66 0%, #3a7c96 28%, #215b75 45%, #16445b 100%);
+  color: var(--ink-dark);
+}
+
+/* Skip link: hand-inked parchment ribbon visible on keyboard focus */
+[data-slot='skip-link'] {
+  position: fixed;
+  inset-block-start: -4rem;
+  inset-inline-start: 1rem;
+  z-index: 100;
+  padding: 0.55rem 0.95rem;
+  border: 2.5px solid var(--ink-dark);
+  border-radius: 5px;
+  background: var(--chart-straw);
+  color: var(--ink-dark);
+  font-family: var(--chart-display);
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: 3px 3px 0 var(--ink-dark);
+  transition: inset-block-start 160ms ease;
+}
+
+[data-slot='skip-link']:focus-visible {
+  inset-block-start: 0.75rem;
+}
+
+/* Top header: hand-inked parchment chart banner — ZERO dark glass / SaaS pills */
+header {
+  position: fixed;
+  inset-block-start: 0.7rem;
+  inset-inline: 0;
+  z-index: 50;
+  display: flex;
+  justify-content: center;
+  padding-inline: 0.75rem;
+  pointer-events: none;
+}
+
+header nav[aria-label='Voyage route'] {
+  pointer-events: auto;
+  max-inline-size: min(96vw, 62rem);
+  padding: 0.28rem 0.5rem;
+  border: 2.5px solid var(--ink-dark);
+  border-radius: 6px;
+  background:
+    linear-gradient(180deg, #faf1da 0%, #ead8b2 100%);
+  box-shadow:
+    inset 0 0 0 2px rgba(156, 130, 92, 0.45),
+    4px 4px 0 rgba(20, 32, 44, 0.52);
+}
+
+header nav ul {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+header nav a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2.1rem;
+  padding: 0.25rem 0.7rem;
+  border: 2px solid transparent;
+  border-radius: 4px;
+  color: var(--ink-sepia);
+  font-family: var(--chart-display);
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background-color 140ms ease, border-color 140ms ease, transform 120ms ease;
+}
+
+header nav a:hover {
+  background: #f6e7c4;
+  border-color: var(--ink-rule);
+  color: var(--ink-dark);
+}
+
+header nav a[aria-current='location'] {
+  background: var(--chart-straw);
+  border-color: var(--ink-dark);
+  color: var(--ink-dark);
+  box-shadow: 2px 2px 0 var(--ink-dark);
+}
+
+/* Main container fallback (no-JS or reduced motion) */
 main {
-  max-inline-size: 40rem;
+  max-inline-size: 62rem;
   margin-inline: auto;
-  padding: var(--chart-gutter);
+  padding: 5.5rem var(--chart-gutter) 6rem;
 }
 
 a {
   color: var(--chart-link);
-  text-underline-offset: 0.2em;
+  text-decoration-color: rgba(28, 84, 112, 0.5);
+  text-underline-offset: 0.22em;
+  transition: color 140ms ease, background-color 140ms ease, transform 120ms ease, box-shadow 120ms ease;
+}
+
+a:hover {
+  color: var(--chart-link-hover);
+}
+
+/* Hand-inked parchment / woodblock stamp buttons (NO rounded-full gradient AI slop) */
+.voyage-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.7rem;
+  margin: 1.1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.voyage-btn,
+.voyage-actions a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-block-size: 2.65rem;
+  padding: 0.45rem 1rem;
+  border: 2.5px solid var(--ink-dark);
+  border-radius: 5px;
+  background: #faf1da;
+  color: var(--ink-dark);
+  font-family: var(--chart-display);
+  font-size: 0.92rem;
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: 3px 3px 0 var(--ink-dark);
+}
+
+.voyage-btn:hover,
+.voyage-actions a:hover {
+  background: #f5e6bf;
+  color: var(--ink-dark);
+  transform: translate(1px, 1px);
+  box-shadow: 2px 2px 0 var(--ink-dark);
+}
+
+.voyage-btn:active,
+.voyage-actions a:active {
+  transform: translate(3px, 3px);
+  box-shadow: 0 0 0 var(--ink-dark);
+}
+
+.voyage-btn--primary,
+.voyage-actions a.voyage-btn--primary {
+  background: var(--chart-straw);
+  color: var(--ink-dark);
+}
+
+.voyage-btn--primary:hover,
+.voyage-actions a.voyage-btn--primary:hover {
+  background: #f8de88;
+  color: var(--ink-dark);
 }
 
 :focus-visible {
-  outline: 2px solid var(--chart-focus);
-  outline-offset: 3px;
+  outline: 3px solid var(--chart-navy);
+  outline-offset: 2px;
+}
+
+@media (max-width: 44rem) {
+  header {
+    inset-block-start: 0.45rem;
+  }
+  header nav[aria-label='Voyage route'] {
+    padding: 0.2rem 0.3rem;
+  }
+  header nav a {
+    font-size: 0.76rem;
+    padding: 0.2rem 0.48rem;
+    min-block-size: 1.9rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
 }

@@ -25,11 +25,7 @@ describe('C01-1+ Public identity matches the owner sources', () => {
     expect(new DOMParser().parseFromString(renderDocument(), 'text/html').doctype?.name).toBe('html')
     const { departure } = renderIdentity()
     const heading = departure.getByRole('heading', { name: 'Joshua Peguero', level: 1 })
-    expect(heading.style.inlineSize).toBe('fit-content')
-    expect(heading.style.backgroundColor).toBe('var(--chart-navigation)')
-    expect(heading.style.color).toBe('var(--chart-navigation-ink)')
-    expect(heading.style.padding).toBe('0.5em 1.25em 0.5em 0.65em')
-    expect(heading.style.clipPath).toBe('polygon(0 0, 100% 0, 93% 50%, 100% 100%, 0 100%)')
+    expect(heading.textContent).toBe('Joshua Peguero')
     expect(departure.getByText(pitch)).toBeTruthy()
     expect(departure.getByText('Target roles: AI/ML Engineering and Software Engineering.')).toBeTruthy()
 
@@ -39,12 +35,13 @@ describe('C01-1+ Public identity matches the owner sources', () => {
     expect(links.getByRole('link', { name: 'LinkedIn' }).getAttribute('href')).toBe('https://www.linkedin.com/in/joshua-peguero/')
   })
 
-  it('preserves the education, expected graduation, and project result from the sources', () => {
+  it('renders the updated East Blue origin bio', () => {
     const { eastBlue } = renderIdentity()
-    expect(eastBlue.getByText(/grew up in Queens, New York.*first-generation student.*Computer Science at St. John’s University/))
-      .toHaveProperty('textContent', expect.stringContaining('My GPA is 3.98, and I expect to graduate in December 2027.'))
-    expect(eastBlue.getByText(/TheOneRec uses natural-language queries/))
-      .toHaveProperty('textContent', expect.stringMatching(/over 11K titles,\s+returning ranked results in under 8 seconds end to end/))
+    expect(eastBlue.getByText(/Hello there! I’m Joshua, a CS student at St\. John’s University/))
+      .toHaveProperty('textContent', expect.stringContaining('MS Transverse'))
+    expect(eastBlue.getByText(/NeurIPS and AAAI workshops/))
+      .toHaveProperty('textContent', expect.stringContaining('President of GDG on Campus and Treasurer of ACM'))
+    expect(eastBlue.getByText(/greatest anime of all time \(One Piece\)/)).toBeTruthy()
   })
 
   it('keeps the supplied PDF byte for byte', () => {
@@ -62,7 +59,7 @@ describe('C01-1− Identity has a usable static fallback', () => {
     document.querySelectorAll('img, svg, script, [data-art-slot]').forEach(element => element.remove())
     expect(departure.getByRole('heading', { level: 1, name: 'Joshua Peguero' })).toBeTruthy()
     expect(departure.getByText(pitch)).toBeTruthy()
-    expect(eastBlue.getByText(/expect to graduate in December 2027/)).toBeTruthy()
+    expect(eastBlue.getByText(/Hello there! I’m Joshua, a CS student at St\. John’s University/)).toBeTruthy()
     expect(departure.getByRole('link', { name: 'Résumé (PDF)' }).getAttribute('href')).toBe(resumeHref)
   })
 })

@@ -34,8 +34,10 @@ it('C04-1+ writes exactly once per activation and announces only after resolutio
   await pending.promise
   expect(feedback.textContent).toBe('Email copied.')
   expect(button.disabled).toBe(false)
+  expect(button.textContent).toBe('Email copied.')
 
   button.click()
+  expect(button.textContent).toBe('Copy email')
   expect(feedback.textContent).toBe('')
 })
 
@@ -57,7 +59,7 @@ it.each([undefined, {}])('C04-1− missing clipboard support offers manual copy'
   expect(feedback.textContent).toBe(manual)
 })
 
-it('C04-1± ships the static panel with the contact module, a hidden control and room for feedback', async () => {
+it('C04-1± ships the static panel with the contact module, a hidden control and a status region', async () => {
   const { createElement } = await import('react')
   const { renderToStaticMarkup } = await import('react-dom/server')
   const { createVoyageRoute } = await import('../../src/content/route')
@@ -68,7 +70,7 @@ it('C04-1± ships the static panel with the contact module, a hidden control and
   expect(panel.querySelector('#contact-address')?.textContent).toBe(email)
   expect(panel.querySelector<HTMLButtonElement>('#copy-email')?.hidden).toBe(true)
   expect(panel.querySelector('script[type=module]')?.getAttribute('src')).toBe('/src/enhance/contact.ts')
-  expect(panel.querySelector<HTMLElement>('[role=status]')?.style.minBlockSize).toBe('3em')
+  expect(panel.querySelector('[role=status]')?.textContent).toBe('')
   expect(panel.style.paddingBlockEnd).toBe('4rem')
   const address = panel.querySelector<HTMLElement>('#contact-address')!
   expect([address.style.userSelect, address.style.overflowWrap]).toEqual(['text', 'anywhere'])

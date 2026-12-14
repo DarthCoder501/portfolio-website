@@ -1,11 +1,11 @@
 import type { EnhancementContext, EnhancementHandle } from './registry'
-import { createHatPhysics, type HatState, type HatStatus, type Rect } from '../motion/hat-physics'
+import { createHatPhysics, type FlingImpulse, type HatState, type HatStatus, type Rect } from '../motion/hat-physics'
 import { createMotionRuntime } from '../motion/runtime'
 import '../styles/hat.css'
 
 const HAT_SIZE = 48, MIN_INSET = 12, EXCLUSION_MARGIN = 4, SCROLL_SETTLE_PX = 40
-const OBSTACLE_SELECTOR = 'main h1, main h2, [data-poster] > article, [data-strip="recognition"], [data-project], [data-art-slot="voyage"], [data-art-slot="island"], #contact > div, #contact > ul, #about > p, #intro > p'
-const EXCLUSION_SELECTOR = 'a[href], button:not([data-hat-button]), .log-pose, #contact-address'
+const OBSTACLE_SELECTOR = 'main h1, main h2, .wanted-sheet, .poster-dossier, [data-strip="recognition"], [data-project], [data-art-slot="voyage"], [data-art-slot="island"], #contact > div, #contact > ul, #about > p, #intro > p'
+const EXCLUSION_SELECTOR = 'a[href], button:not([data-hat-button]), [data-cylinder-stage], .wanted-sheet, .log-pose, #contact-address'
 const mounted = new WeakSet<Document>()
 export function overlapsHat(x: number, y: number, rects: readonly Rect[]): boolean { return rects.some(r => x < r.right && x + HAT_SIZE > r.left && y < r.bottom && y + HAT_SIZE > r.top) }
 export function coversSafeBounds(r: Rect, b: Rect): boolean { return r.left - HAT_SIZE <= b.left && r.right >= b.right && r.top - HAT_SIZE <= b.top && r.bottom >= b.bottom }
@@ -69,34 +69,60 @@ export function mount({ key, root, events }: EnhancementContext): EnhancementHan
     if (cur.status === 'flying') { engine = createHatPhysics({ x: cur.x, y: cur.y, angle: cur.angle }); status = 'settled' }
     effect.setVisible(false); clampSafe()
   }
-  function launch() {
+  function launch(impulse?: FlingImpulse) {
     if (engine.getState().status === 'flying' || busReduced || runtime.isReducedMotion() || busHidden || runtime.isPageHidden() || isMapOpen()) return
     const raw = overlay.dataset.hatSeed, parsed = raw ? Number(raw) : Number.NaN
     anchorScrollY = window.scrollY; status = 'flying'
-    render(engine.fling(Number.isFinite(parsed) ? parsed : ++seed)); effect.setVisible(true)
+    render(engine.fling(Number.isFinite(parsed) ? parsed : impulse ?? ++seed)); effect.setVisible(true)
   }
 
   img.addEventListener('error', () => { img.hidden = true; button.dataset.hatFallback = 'true' }, listeners)
-  button.addEventListener('click', launch, listeners)
+  button.addEventListener('click', () => launch(), listeners)
   window.addEventListener('resize', settle, listeners)
   window.addEventListener('orientationchange', settle, listeners)
   window.addEventListener('scroll', () => {
-    if (engine.getState().status === 'flying') { if (Math.abs(window.scrollY - anchorScrollY) >= SCROLL_SETTLE_PX) settle() }
+    if (engine.getState().status === 'flying') { if (!doc.documentElement.hasAttribute('data-voyage-step') && Math.abs(window.scrollY - anchorScrollY) >= SCROLL_SETTLE_PX) settle() }
     else if (overlapsHat(engine.getState().x, engine.getState().y, measure().exclusions)) clampSafe()
   }, { passive: true, signal: listeners.signal })
   const mapObserver = new MutationObserver(() => { if (isMapOpen()) settle() })
   mapObserver.observe(doc.documentElement, { attributes: true, attributeFilter: ['data-map-open'] })
   const off = [
-    events.on('route:select', settle), events.on('effect:cancel', settle), events.on('island:change', settle),
+    events.on('route:select', settle), events.on('effect:cancel', settle), events.on('island:change', () => { if (!doc.documentElement.hasAttribute('data-voyage-step')) settle() }),
     events.on('motion:change', ({ reduced }) => { busReduced = reduced; if (reduced) settle() }),
     events.on('visibility:change', ({ hidden }) => { busHidden = hidden; if (hidden) settle() }),
   ]
+  const launchWithWind = () => {
+    const { x, y } = engine.getState()
+    launch({
+      vx: (x < window.innerWidth / 2 ? 1 : -1) * (480 + Math.random() * 440),
+      vy: (y < window.innerHeight / 2 ? 1 : -1) * (280 + Math.random() * 380),
+      angularVelocity: (Math.random() < 0.5 ? -1 : 1) * (650 + Math.random() * 480),
+    })
+  }
+  let ambientTimer = 0
+  let sailingTimer = 0
+  const scheduleWind = () => {
+    ambientTimer = window.setTimeout(() => {
+      launchWithWind()
+      scheduleWind()
+    }, 3700 + Math.random() * 2800)
+  }
+  let previousSlot: number | null = null
+  doc.addEventListener('voyage:progress', () => {
+    const slot = Number(doc.documentElement.dataset.voyageStep)
+    const isTravel = previousSlot !== null && previousSlot !== slot
+    previousSlot = slot
+    if (!isTravel) return
+    window.clearTimeout(sailingTimer)
+    sailingTimer = window.setTimeout(launchWithWind, 120)
+  }, listeners)
+  scheduleWind()
   clampSafe()
   return {
     cancel: settle,
     dispose() {
       if (disposed) return
-      disposed = true; listeners.abort(); mapObserver.disconnect(); off.forEach(u => u()); runtime.dispose(); overlay.remove(); mounted.delete(doc)
+      disposed = true; window.clearTimeout(ambientTimer); window.clearTimeout(sailingTimer); listeners.abort(); mapObserver.disconnect(); off.forEach(u => u()); runtime.dispose(); overlay.remove(); mounted.delete(doc)
     },
   }
 }

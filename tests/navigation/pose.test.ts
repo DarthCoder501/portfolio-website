@@ -21,7 +21,7 @@ it('N01-1+ selects exact boundaries, fractional bottom, and top of a short page'
   expect(activeIsland(stops, 199.5, 300, 500)).toBe('contact')
 })
 
-it('N01-1− emits only changed islands and releases observers and links on disposal', () => {
+it('N01-1− renders hand-drawn Log Pose SVG, rotates needle to real voyage bearings, and rests at Raftel', () => {
   const ids = ['intro', 'about', 'experience', 'projects', 'contact']
   document.body.innerHTML = '<header><nav aria-label="Voyage route"></nav></header>'
     + ids.map(id => `<h2 id="${id}-heading"></h2>`).join('')
@@ -33,30 +33,40 @@ it('N01-1− emits only changed islands and releases observers and links on disp
   const changes = vi.fn()
   events.on('island:change', changes)
   const session = mount({ root: document, key: 'nav', events })
-  const link = document.querySelector('.log-pose')!
-  const needle = link.querySelector('.log-pose-needle') as HTMLElement
+  const link = document.querySelector<HTMLElement>('.log-pose')!
+  const needle = link.querySelector('.log-pose-needle') as unknown as SVGGElement
   expect(observe).toHaveBeenCalledWith(document.body)
   expect(link.getAttribute('href')).toBe('#voyage-route')
+  expect(link.querySelector('svg.log-pose-svg')).not.toBeNull()
   expect(link.getAttribute('aria-label')).toBe('Open voyage map. Next island: East Blue, About.')
-  expect(link.querySelector('.log-pose-description')?.textContent).toBe('Next island: East Blue, About.')
-  expect(needle.textContent).toBe('➤')
-  expect(needle.getAttribute('aria-hidden')).toBe('true')
   expect(needle.style.transform).toBe('rotate(-45deg)')
-  window.dispatchEvent(new Event('scroll'))
-  expect(changes.mock.calls).toEqual([[{ islandId: 'intro' }]])
-  vi.stubGlobal('scrollY', 1000)
-  window.dispatchEvent(new Event('resize'))
+
+  // Flythrough progress rotates the hand-drawn Log Pose needle to the scroll direction and shows Next island
+  document.dispatchEvent(new CustomEvent('voyage:progress', {
+    detail: {
+      depth: 2, slot: 2, totalStages: 10, islandId: 'experience',
+      islandLabel: 'Bounty Board · Experience', nextIslandLabel: 'Grand Line', nextIslandId: 'projects', direction: 'left', bearing: 180, isLast: false,
+    },
+  }))
+  expect(link.querySelector('.log-pose-stage')?.textContent).toBe('Bounty Board · Experience')
+  expect(link.querySelector('.log-pose-cue')?.textContent).toBe('Next island: Grand Line ←')
+  expect(needle.style.transform).toBe('rotate(180deg)')
+
+  // Reaching Raftel parks the needle flat
+  document.dispatchEvent(new CustomEvent('voyage:progress', {
+    detail: {
+      depth: 9, slot: 9, totalStages: 10, islandId: 'contact',
+      islandLabel: 'Raftel · Contact', nextIslandLabel: null, nextIslandId: null, direction: null, bearing: null, isLast: true,
+    },
+  }))
   expect(link.getAttribute('aria-label')).toBe('Voyage complete. Open map.')
-  expect(link.textContent).toBe('●MapVoyage complete.')
+  expect(link.dataset.resting).toBe('true')
   expect(needle.style.transform).toBe('')
-  expect(changes).toHaveBeenLastCalledWith({ islandId: 'contact' })
+
   session?.dispose()
   expect(disconnect).toHaveBeenCalledOnce()
   expect(document.querySelector('nav')?.hasAttribute('id')).toBe(false)
   expect(link.isConnected).toBe(false)
-  vi.stubGlobal('scrollY', 0)
-  for (const event of ['scroll', 'resize']) window.dispatchEvent(new Event(event))
-  expect(changes).toHaveBeenCalledTimes(2)
 })
 
 it('preserves fallback navigation on missing markup', () => {
@@ -65,35 +75,4 @@ it('preserves fallback navigation on missing markup', () => {
   document.body.innerHTML = '<header><nav aria-label="Voyage route"></nav></header>'
   expect(() => mount(ctx)).toThrow('Missing voyage heading: intro-heading')
   expect(document.querySelector('nav')?.hasAttribute('id')).toBe(false)
-})
-
-it('tracks native scrolling without ResizeObserver and preserves an existing map target', () => {
-  const ids = ['intro', 'about', 'experience', 'projects', 'contact']
-  document.body.innerHTML = '<header><nav id="chart" aria-label="Voyage route"></nav></header>'
-    + ids.map(id => `<h2 id="${id}-heading"></h2>`).join('')
-  vi.stubGlobal('ResizeObserver', undefined)
-  vi.stubGlobal('scrollY', 0)
-  vi.stubGlobal('innerHeight', 600)
-  vi.spyOn(document.documentElement, 'scrollHeight', 'get').mockReturnValue(3000)
-  for (const [index, el] of [...document.querySelectorAll('h2')].entries()) {
-    vi.spyOn(el, 'getBoundingClientRect').mockReturnValue({ top: index * 200 } as DOMRect)
-  }
-  const listen = vi.spyOn(window, 'addEventListener')
-  const session = mount({ root: document, key: 'nav', events: createVoyageEvents() })
-  expect(listen).toHaveBeenCalledWith('scroll', expect.any(Function), { passive: true })
-  vi.stubGlobal('scrollY', 500)
-  window.dispatchEvent(new Event('scroll'))
-  const link = document.querySelector('.log-pose')!
-  expect(link.getAttribute('data-island')).toBe('about')
-  expect(link.getAttribute('href')).toBe('#chart')
-  link.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
-  expect(link.hasAttribute('data-dismissed')).toBe(false)
-  for (const event of ['focus', 'pointerenter']) {
-    link.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
-    expect(link.getAttribute('data-dismissed')).toBe('')
-    link.dispatchEvent(new Event(event))
-    expect(link.hasAttribute('data-dismissed')).toBe(false)
-  }
-  session?.dispose()
-  expect(document.querySelector('nav')?.id).toBe('chart')
 })

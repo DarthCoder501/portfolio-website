@@ -1,25 +1,41 @@
 :root {
   color-scheme: light;
-  --chart-parchment: #faf1da;
+  /* Hand-drawn One Piece storybook palette matching sunny.svg, chopper.svg, pose-active.svg & wanted posters */
+  --sea-sky-top: #1c4c66;
+  --sea-sky-horizon: #5394ab;
+  --sea-sun: #e7aa65;
+  --sea-water-far: #266780;
+  --sea-water-mid: #1d556e;
+  --sea-water-near: #143f56;
+  --sea-foam: #c2e5eb;
+
+  --ink-dark: #251e1a;
+  --ink-sepia: #3a2b20;
+  --ink-muted: #5a4838;
+  --ink-rule: #9c825c;
+
+  --parchment-light: #faf1da;
+  --parchment-mid: #efe0bd;
+  --parchment-aged: #dcc699;
+  --parchment-wood: #c58b53;
+
+  --chart-parchment: var(--parchment-light);
   --chart-navy: #142d40;
   --chart-straw: #f4d36b;
-  --chart-signal: #932c30;
+  --chart-coral: #ad3b35;
+  --chart-sage: #71945c;
+  --chart-plum: #ac85bd;
+  --chart-mint: #b3dcd4;
 
-  --chart-surface: var(--chart-parchment);
-  --chart-ink: var(--chart-navy);
-  --chart-link: var(--chart-signal);
-  --chart-focus: var(--chart-navy);
+  --chart-surface: var(--sea-water-mid);
+  --chart-card: var(--parchment-light);
+  --chart-card-border: var(--ink-dark);
+  --chart-ink: var(--ink-dark);
+  --chart-ink-muted: var(--ink-muted);
+  --chart-link: #1c5470;
+  --chart-link-hover: #0e3447;
+  --chart-focus: #142d40;
   --chart-navigation: var(--chart-straw);
-  --chart-navigation-ink: var(--chart-navy);
-  --chart-gutter: clamp(1rem, 6vw, 4rem);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --chart-surface: var(--chart-navy);
-    --chart-ink: var(--chart-parchment);
-    --chart-link: #ffaaa5;
-    --chart-focus: var(--chart-straw);
-  }
+  --chart-navigation-ink: var(--ink-dark);
+  --chart-gutter: clamp(1rem, 4vw, 2.5rem);
 }

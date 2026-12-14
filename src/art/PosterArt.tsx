@@ -1,4 +1,3 @@
-
 export function PosterArt({ id }: { readonly id: string }) {
   return (
     <div data-art-slot="poster" data-poster-portrait={id} aria-hidden="true">

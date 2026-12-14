@@ -1,12 +1,17 @@
 import type { EnhancementContext, EnhancementHandle } from './registry'
 import { getProjectCylinder } from './project-cylinder'
-import { beginSideFlip, cancelSideFlip, finishSideFlip, selectFront, toggleFace } from '../motion/project-flip'
+import { selectFront, toggleFace } from '../motion/project-flip'
 import type { ProjectSelectionChange } from '../motion/project-selection'
 import '../styles/flip.css'
 
 const controllers = new WeakMap<Element, { suppressNextClick(): void }>()
 export function getProjectFlip(list: Element) { return controllers.get(list) }
 
+/**
+ * Hand-drawn 3D Devil Fruit Starter Selection & Parchment Card Reveal.
+ * Clicking/tapping ANY Devil Fruit immediately spins it to center with a playful
+ * 3D hop-spin and opens its hand-inked parchment project card.
+ */
 export function mount({ root, events }: EnhancementContext): EnhancementHandle | undefined {
   const list = root.querySelector<HTMLOListElement>('[data-project-list]')
   const section = list?.closest('section')
@@ -14,124 +19,154 @@ export function mount({ root, events }: EnhancementContext): EnhancementHandle |
   const doc = list.ownerDocument
   const listeners = new AbortController()
   let state = selectFront(0)
-  let token = 0
-  let suppressed = false
+  let suppressedUntil = 0
   let restore: (() => void) | undefined
-  const cancel = () => { state = cancelSideFlip(state) }
+  const cancel = () => { suppressedUntil = 0 }
   const mapOpen = () => doc.documentElement.hasAttribute('data-map-open')
-  // WebKit can cancel the CSS transition before its media-query listener runs.
   const reducedMotion = () => getComputedStyle(list).getPropertyValue('--project-flip-reduced') === '1'
+
   const observer = new MutationObserver(() => {
-    if (controllers.has(list)) cancel()
-    else attach(list, section)
+    if (!controllers.has(list)) attach(list, section)
   })
 
   function attach(list: HTMLOListElement, section: HTMLElement) {
     const cylinder = getProjectCylinder(list)
-    const toolbar = section.querySelector('[data-cylinder-controls]')
-    if (!cylinder || !toolbar || controllers.has(list)) return
+    const stage = section.querySelector<HTMLElement>('[data-cylinder-stage]')
+    if (!cylinder || !stage || controllers.has(list)) return
     observer.disconnect()
-    const panels = Array.from(list.children)
-    const group = doc.createElement('div')
-    const buttons = ['Flip to Devil Fruit card', 'Show overview'].map(label => {
-      const button = doc.createElement('button')
-      button.type = 'button'
-      button.textContent = label
-      button.addEventListener('click', toggle, listeners)
-      group.append(button)
-      return button
-    })
-    toolbar.lastElementChild!.before(group)
-    const cards = panels.map(panel => {
-      const front = panel.querySelector<HTMLElement>('.project-front')!
-      const back = panel.querySelector<HTMLElement>('.project-back')!
-      const title = front.querySelector('h3')!.textContent
-      const turn = doc.createElement('div')
-      front.before(turn)
-      turn.append(front, back)
-      return { turn, front, back, title }
-    })
 
-    function render(revealControl = false) {
-      const [visible, hidden] = state.face === 'front' ? buttons : [buttons[1], buttons[0]]
-      const { title } = cards[state.activeIndex]
-      buttons[0].setAttribute('aria-label', `Flip to Devil Fruit card for ${title}`)
-      buttons[1].setAttribute('aria-label', `Show overview for ${title}`)
-      visible.hidden = false
-      if (revealControl || group.contains(doc.activeElement)) visible.focus({ preventScroll: !revealControl })
-      hidden.hidden = true
-      cards.forEach(({ turn, front, back }, index) => {
+    const panels = Array.from(list.children) as HTMLElement[]
+    const triggers = panels.map(panel => panel.querySelector<HTMLButtonElement>('[data-fruit-trigger]'))
+    const articles = panels.map(panel => panel.querySelector<HTMLElement>(':scope > [data-project]')!)
+    const homeParents = articles.map(article => article.parentElement!)
+
+    // Hand-inked parchment showcase panel right below the 3D turntable
+    const showcase = doc.createElement('div')
+    showcase.className = 'fruit-project-showcase'
+    showcase.dataset.fruitShowcase = 'closed'
+
+    const closeBtn = doc.createElement('button')
+    closeBtn.type = 'button'
+    closeBtn.className = 'fruit-showcase-close'
+    closeBtn.setAttribute('aria-label', 'Close project card')
+    closeBtn.textContent = 'Close'
+
+    const showcaseSlot = doc.createElement('div')
+    showcaseSlot.className = 'fruit-showcase-body'
+    showcase.append(closeBtn, showcaseSlot)
+    stage.after(showcase)
+
+    function triggerFruitSpin(index: number) {
+      const orb = triggers[index]?.querySelector<HTMLElement>('.devil-fruit-3d')
+      if (!orb || reducedMotion()) return
+      delete orb.dataset.fruitSpinning
+      void orb.offsetWidth
+      orb.dataset.fruitSpinning = 'true'
+    }
+
+    function render() {
+      const open = state.face === 'back'
+      showcase.dataset.fruitShowcase = open ? 'open' : 'closed'
+      showcase.hidden = !open
+      cylinder?.pauseAutoSpin(open)
+
+      panels.forEach((panel, index) => {
         const active = index === state.activeIndex
-        const face = active ? state.face : 'front'
-        turn.dataset.projectTurn = face
-        for (const [name, element] of [['front', front], ['back', back]] as const) {
-          const hidden = !active || name !== face
-          element.inert = hidden
-          element.setAttribute('aria-hidden', String(hidden))
+        const expanded = active && open
+        panel.dataset.fruitExpanded = expanded ? 'true' : 'false'
+        const trigger = triggers[index]
+        if (trigger) trigger.setAttribute('aria-expanded', String(expanded))
+
+        const article = articles[index]
+        if (expanded) {
+          if (article.parentElement !== showcaseSlot) showcaseSlot.append(article)
+          article.removeAttribute('inert')
+          article.removeAttribute('aria-hidden')
+          article.hidden = false
+        } else {
+          if (article.parentElement !== homeParents[index]) homeParents[index].append(article)
+          article.hidden = true
+          article.inert = true
+          article.setAttribute('aria-hidden', 'true')
         }
       })
     }
-    function toggle() {
-      state = toggleFace(state)
-      render(true)
+
+    function openFruit(index: number) {
+      if (index === state.activeIndex) {
+        state = toggleFace(state)
+      } else {
+        state = { activeIndex: index, face: 'back', pendingSideFlipToken: null }
+        cylinder?.rotateTo(index, { trigger: 'side', targetFace: 'back' })
+      }
+      triggerFruitSpin(index)
+      render()
     }
+
+    function closeShowcase() {
+      if (state.face === 'front') return
+      state = selectFront(state.activeIndex)
+      render()
+      triggers[state.activeIndex]?.focus({ preventScroll: true })
+    }
+
+    closeBtn.addEventListener('click', closeShowcase, listeners)
+
+    // Sync showcase whenever the turntable rotates via swipe, wheel, drag, or arrows
     const select = (event: Event) => {
       const { nextIndex, trigger } = (event as CustomEvent<ProjectSelectionChange>).detail
       if (trigger === 'side') return
-      state = selectFront(nextIndex)
+      const wasOpen = state.face === 'back'
+      state = wasOpen
+        ? { activeIndex: nextIndex, face: 'back', pendingSideFlipToken: null }
+        : selectFront(nextIndex)
+      if (wasOpen) triggerFruitSpin(nextIndex)
       render()
     }
+
     list.addEventListener('cylinder:selection-change', select, listeners)
-    list.addEventListener('pointerdown', () => { suppressed = false }, listeners)
-    list.addEventListener('click', event => {
-      if (suppressed) { suppressed = false; return }
-      const target = event.target as Element
-      if (mapOpen() || target.closest('a, button')) return
-      const index = panels.findIndex(panel => panel.contains(target))
-      if (index < 0) return
-      if (index === state.activeIndex) {
-        if (state.pendingSideFlipToken === null) toggle()
-        else cancel()
-        return
-      }
-      const request = ++token
-      list.dataset.projectFlip = String(request)
-      const reduced = reducedMotion()
-      state = beginSideFlip(index, request, reduced)
-      cylinder.rotateTo(index, { trigger: 'side', targetFace: 'back', onSettled: () => {
-        if (mapOpen() || reducedMotion() !== reduced) return
-        const next = finishSideFlip(state, request)
-        if (next === state) return
-        state = next
-        render()
-      } })
-      render(true)
-    }, listeners)
+
+    // Bind directly to each Devil Fruit trigger button so click/tap NEVER gets missed
+    triggers.forEach((trigger, index) => {
+      if (!trigger) return
+      trigger.addEventListener('click', event => {
+        if (performance.now() < suppressedUntil) {
+          suppressedUntil = 0
+          event.preventDefault()
+          return
+        }
+        if (mapOpen()) return
+        openFruit(index)
+      }, listeners)
+    })
+
     doc.addEventListener('keydown', event => {
       if (event.key !== 'Escape' || event.defaultPrevented || mapOpen()) return
-      cancel()
       if (state.face === 'back' && section.contains(event.target as Node)) {
         event.preventDefault()
-        toggle()
+        closeShowcase()
       }
     }, listeners)
-    observer.observe(doc.documentElement, { attributes: true, attributeFilter: ['data-map-open'] })
-    controllers.set(list, { suppressNextClick() { cancel(); suppressed = true } })
-    state = selectFront(panels.findIndex(panel => panel.getAttribute('data-cylinder-role') === 'active'))
+
+    controllers.set(list, { suppressNextClick() { suppressedUntil = performance.now() + 90 } })
+    const activeIndex = Math.max(0, panels.findIndex(panel => panel.getAttribute('data-cylinder-role') === 'active'))
+    state = selectFront(activeIndex)
     list.dataset.projectFlip = ''
     render()
+
     restore = () => {
       controllers.delete(list)
       delete list.dataset.projectFlip
-      if (group.contains(doc.activeElement)) toolbar.querySelector('button')?.focus({ preventScroll: true })
-      group.remove()
-      for (const { turn, front, back } of cards) {
-        for (const face of [front, back]) {
-          face.inert = false
-          face.removeAttribute('aria-hidden')
-        }
-        turn.replaceWith(front, back)
-      }
+      cylinder?.pauseAutoSpin(false)
+      panels.forEach((panel, index) => {
+        delete panel.dataset.fruitExpanded
+        const article = articles[index]
+        if (article.parentElement !== homeParents[index]) homeParents[index].append(article)
+        article.hidden = false
+        article.inert = false
+        article.removeAttribute('aria-hidden')
+      })
+      showcase.remove()
     }
   }
 
@@ -139,7 +174,6 @@ export function mount({ root, events }: EnhancementContext): EnhancementHandle |
   attach(list, section)
   const off = [
     events.on('route:select', cancel),
-    events.on('island:change', ({ islandId }) => { if (islandId !== 'projects') cancel() }),
     events.on('visibility:change', ({ hidden }) => { if (hidden) cancel() }),
     events.on('motion:change', cancel),
   ]

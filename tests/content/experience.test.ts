@@ -38,8 +38,10 @@ test('C02-1+ five posters match the source in order with bounties, epithets, dat
     expect([...poster.querySelectorAll('img')].map(img => img.getAttribute('src'))).toEqual([
       `/art/posters/${id}-sketch.svg`, `/art/posters/${id}-color.svg`,
     ])
+    expect(text).not.toMatch(/fictional bounty/i)
+    expect(poster.querySelector('button')).toBeNull()
     evidence.forEach((e) => expect(text).toContain(e))
-    expect([poster.querySelector('[data-poster-portrait]')?.getAttribute('data-poster-portrait'), poster.querySelector('[data-poster-reveal]')?.getAttribute('data-poster-reveal')]).toEqual([poster.getAttribute('data-poster'), poster.getAttribute('data-poster')])
+    expect(poster.querySelector('[data-poster-portrait]')?.getAttribute('data-poster-portrait')).toBe(poster.getAttribute('data-poster'))
   })
   expect(posters.map((p) => p.querySelector('data')?.getAttribute('value'))).toEqual(['30M', '100M', '300M', '400M', '1.5B'])
   expect(posters.map((p) => p.getAttribute('data-poster'))).toEqual(['sju-swe', 'sju-ml', 'acm', 'gdg', 'guardian'])

@@ -29,7 +29,10 @@ export function projectInputs(): readonly ProjectRecord[] {
       summary: 'Unofficial Chrome extension showing Rate My Professors scores beside instructor names on St. John’s Banner 9 class results. A Cloudflare Worker matches, caches and rate-limits requests. The extension displays the result without reading session cookies or student records.',
       devilFruit: { name: 'Kakuchō Kakuchō no Mi', plainTech: 'browser extension' },
       haki: { armament: ['Cloudflare Workers', 'Wrangler', 'Vitest', 'Playwright'], observation: ['KV, matching and caching layers'] },
-      links: { repo: 'https://github.com/DarthCoder501/JohnnyCheck' },
+      links: {
+        demo: 'https://chromewebstore.google.com/detail/red-storm-professor-ratin/fbbjgkdaglibafmfdfghbahjgmgcjebc',
+        repo: 'https://github.com/DarthCoder501/JohnnyCheck',
+      },
       nonAffiliation: NON_AFFILIATION,
     },
   ]

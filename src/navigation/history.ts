@@ -1,4 +1,5 @@
 import { islandFragment, islandHeadingId, parseIslandFragment, type IslandId } from '../content/route'
+import { getVoyageFlythrough } from '../enhance/flythrough'
 import type { EnhancementContext, VoyageEventMap } from '../enhance/registry'
 import { openingSkip } from './entry-policy'
 
@@ -17,11 +18,16 @@ export function mount({ root, events }: EnhancementContext) {
   }
   function jump(islandId: IslandId, heading: HTMLElement, source: Source) {
     events.emit('route:select', { islandId, source })
-    focusHeading(heading)
+    focusHeading(islandId, heading, source)
   }
-  function focusHeading(heading: HTMLElement) {
+  function focusHeading(islandId: IslandId, heading: HTMLElement, source: Source) {
     heading.tabIndex = -1
-    heading.scrollIntoView({ block: 'start', behavior: 'instant' })
+    const flythrough = getVoyageFlythrough(doc)
+    if (flythrough) {
+      flythrough.scrollToIsland(islandId, source === 'history' || source === 'skip' ? 'auto' : 'smooth')
+    } else {
+      heading.scrollIntoView({ block: 'start', behavior: 'instant' })
+    }
     heading.focus({ preventScroll: true })
   }
   function onHistory() {
@@ -32,7 +38,6 @@ export function mount({ root, events }: EnhancementContext) {
 
     const id = parseIslandFragment(hash)
     if (!id) return
-    // Apply the explicit destination after the browser restores its saved scroll position.
     restoreTimer = win.setTimeout(() => {
       closeMap()
       const heading = doc.getElementById(islandHeadingId(id))
@@ -64,7 +69,6 @@ export function mount({ root, events }: EnhancementContext) {
     const heading = doc.getElementById(islandHeadingId(id))
     if (!heading) return
     if (isMap) {
-      // Leave the anchor's native action available if pushState fails.
       event.stopPropagation()
       closeMap()
     }
@@ -73,7 +77,7 @@ export function mount({ root, events }: EnhancementContext) {
       try { win.history.pushState(null, '', hash) } catch { return }
     } else if (isSkip) {
       event.preventDefault()
-      focusHeading(heading)
+      focusHeading(id, heading, 'skip')
       return
     }
 
@@ -92,7 +96,6 @@ export function mount({ root, events }: EnhancementContext) {
   const section = initial && doc.getElementById(initial)
   const heading = initial && doc.getElementById(islandHeadingId(initial))
   if (initial && section && heading) {
-    // WebKit may focus the native fragment again as late styles change its position.
     section.tabIndex = -1
     section.addEventListener('focus', () => {
       queueMicrotask(() => {

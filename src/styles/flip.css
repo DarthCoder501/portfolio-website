@@ -1,30 +1,190 @@
-[data-project-turn] {
-  --turn-duration: 420ms;
+/* Hand-Inked Parchment Devil Fruit Project Showcase (NO dark SaaS overlay!) */
+.grand-line-stage {
+  display: flex;
+  flex-direction: column;
+}
+
+.grand-line-stage:has(.fruit-project-showcase[data-fruit-showcase='open']) {
+  padding: clamp(0.8rem, 1.8vh, 1.2rem) clamp(1.1rem, 2.6vw, 1.85rem);
+}
+
+.grand-line-stage:has(.fruit-project-showcase[data-fruit-showcase='open']) .island-stage-header {
+  margin-block-end: 0.45rem;
+  padding-block-end: 0.35rem;
+}
+
+.grand-line-stage:has(.fruit-project-showcase[data-fruit-showcase='open']) .island-stage-header h2 {
+  font-size: clamp(1.3rem, 2.4vw, 1.7rem);
+}
+
+.grand-line-stage:has(.fruit-project-showcase[data-fruit-showcase='open']) .grand-line-hint {
+  margin-top: 0.12rem;
+  font-size: 0.82rem;
+}
+
+.grand-line-stage:has(.fruit-project-showcase[data-fruit-showcase='open']) .island-portrait {
+  inline-size: min(64px, 18vw);
+}
+
+.grand-line-stage:has(.fruit-project-showcase[data-fruit-showcase='open']) .island-hat {
+  inline-size: 2.25rem;
+}
+
+.grand-line-stage:has(.fruit-project-showcase[data-fruit-showcase='open']) [data-cylinder-stage] {
+  padding-block: 0.1rem 0.15rem;
+}
+
+.grand-line-stage:has(.fruit-project-showcase[data-fruit-showcase='open']) [data-cylinder] {
+  min-block-size: 8.6rem;
+  padding: 0;
+}
+
+.grand-line-stage:has(.fruit-project-showcase[data-fruit-showcase='open']) .fruit-orb-trigger {
+  padding: 0.2rem 0.45rem 0.3rem;
+  gap: 0.1rem;
+}
+
+.grand-line-stage:has(.fruit-project-showcase[data-fruit-showcase='open']) .devil-fruit-3d {
+  inline-size: 5.3rem;
+  block-size: 5.5rem;
+}
+
+.grand-line-stage:has(.fruit-project-showcase[data-fruit-showcase='open']) .devil-fruit-stack {
+  inline-size: 4.6rem;
+  block-size: 4.6rem;
+}
+
+.grand-line-stage:has(.fruit-project-showcase[data-fruit-showcase='open']) .devil-fruit-pedestal {
+  inline-size: 4.3rem;
+  block-size: 1rem;
+}
+
+.grand-line-stage:has(.fruit-project-showcase[data-fruit-showcase='open']) .fruit-orb-title {
+  font-size: 0.94rem;
+}
+
+.grand-line-stage:has(.fruit-project-showcase[data-fruit-showcase='open']) .fruit-orb-subtitle {
+  font-size: 0.72rem;
+}
+
+.fruit-project-showcase {
   display: grid;
-  transform-style: preserve-3d;
-  transition: transform var(--turn-duration) ease-in-out;
+  gap: 0.4rem;
+  margin-block-start: 0.45rem;
+  padding: clamp(0.7rem, 1.5vh, 1rem) clamp(0.9rem, 2vw, 1.2rem);
+  min-block-size: 0;
+  overflow-y: auto;
+  border: 2.5px solid var(--ink-dark);
+  border-radius: 5px;
+  background:
+    radial-gradient(ellipse 92% 88% at 50% 45%, #faf1da 0%, #eee0be 100%);
+  color: var(--ink-dark);
+  box-shadow:
+    inset 0 0 0 3px rgba(156, 130, 92, 0.35),
+    5px 5px 0 rgba(37, 30, 26, 0.36);
+  animation: parchment-unfurl 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
-[data-project-turn] > div {
-  grid-area: 1 / 1;
-  backface-visibility: hidden;
-  transition: visibility 0s calc(var(--turn-duration) / 2);
+
+.fruit-project-showcase[hidden] {
+  display: none;
 }
-[data-project-turn='front'] > .project-back, [data-project-turn='back'] > .project-front,
-[data-project-flip] > li[data-cylinder-role='side'] [data-project-links] { visibility: hidden; }
-[data-project-turn='back'], [data-project-turn] > .project-back { transform: rotateY(180deg); }
-/* The cylinder's own hit box otherwise covers its tilted, recessed panels. */
-[data-project-flip] { pointer-events: none; }
-[data-project-flip] > li { pointer-events: auto; cursor: pointer; }
+
+.fruit-showcase-close {
+  justify-self: end;
+  padding: 0.22rem 0.7rem;
+  border: 2px solid var(--ink-dark);
+  border-radius: 4px;
+  background: var(--chart-straw);
+  color: var(--ink-dark);
+  font-family: var(--chart-display);
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 2px 2px 0 var(--ink-dark);
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+
+.fruit-showcase-close:hover {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 var(--ink-dark);
+}
+
+.fruit-showcase-body [data-project] {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 0.9rem 1.15rem;
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+
+.fruit-showcase-body .project-front h3 {
+  font-size: clamp(1.2rem, 2.2vw, 1.48rem);
+  margin-block: 0 0.22rem;
+}
+
+.fruit-showcase-body [data-project-outcome] {
+  font-size: 0.9rem;
+  margin-block: 0 0.32rem;
+}
+
+.fruit-showcase-body [data-project-summary] {
+  font-size: 0.86rem;
+  line-height: 1.46;
+  margin-block: 0 0.35rem;
+}
+
+.fruit-showcase-body [data-project-notice] {
+  font-size: 0.76rem;
+  line-height: 1.38;
+}
+
+.fruit-showcase-body .project-back {
+  padding: 0.65rem 0.85rem;
+}
+
+.fruit-showcase-body [data-fruit-name] {
+  font-size: clamp(1.05rem, 2vw, 1.25rem);
+}
+
+.fruit-showcase-body [data-fruit-tech] {
+  font-size: 0.84rem;
+  margin-block: 0.14rem 0.45rem;
+}
+
+.fruit-showcase-body [data-haki-list] {
+  font-size: 0.82rem;
+  gap: 0.25rem;
+}
+
+.fruit-showcase-body [data-project-links] {
+  grid-column: 1 / -1;
+  margin: 0.15rem 0 0;
+}
+
+@keyframes parchment-unfurl {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (max-width: 48rem) {
+  .fruit-showcase-body [data-project] {
+    grid-template-columns: 1fr;
+    gap: 0.85rem;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   [data-cylinder][data-project-flip] {
     --project-flip-reduced: 1;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.5rem;
   }
-  [data-project-flip] > li[data-cylinder-role='side'] { display: block; grid-area: 1 / auto; }
-  [data-project-flip] > li[data-cylinder-role='active'] { grid-area: 2 / 1 / auto / -1; }
-  [data-project-flip] > li[data-cylinder-role='side'] :is(.project-front > :not(h3), .project-back, [data-project-links]) {
-    display: none;
+  .fruit-project-showcase {
+    animation: none;
   }
-  [data-project-turn], [data-project-turn] > :is(.project-front, .project-back) { transform: none; transition: none; }
 }

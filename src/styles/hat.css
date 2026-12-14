@@ -1,5 +1,5 @@
 .hat-overlay {
-  position: fixed; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; user-select: none;
+  position: fixed; inset: 0; z-index: 15; overflow: hidden; pointer-events: none; user-select: none;
   padding: max(12px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) max(12px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
 }
 .hat-button {

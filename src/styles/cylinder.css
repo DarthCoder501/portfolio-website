@@ -3,49 +3,251 @@
   inherits: true;
   initial-value: 0deg;
 }
-[data-cylinder-controls] {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 0.75rem;
+
+.sr-only {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }
-[data-cylinder-controls] button { min-width: 44px; min-height: 44px; font: inherit; }
+
+.grand-line-hint {
+  margin: 0.25rem 0 0;
+  font-size: 0.9rem;
+  font-style: italic;
+  color: var(--ink-muted);
+}
+
 [data-cylinder-stage] {
   container-type: inline-size;
-  overflow: hidden;
+  overflow: visible;
+  padding-block: 0.45rem 0.5rem;
+  cursor: grab;
+  user-select: none;
 }
-[data-cylinder-stage] > div {
-  --panel-width: min(68cqw, 36rem);
-  perspective: calc(var(--panel-width) * 3);
+
+[data-cylinder-stage]:active {
+  cursor: grabbing;
 }
+
+.cylinder-perspective {
+  --panel-width: min(34cqw, 13.5rem);
+  perspective: 1050px;
+  perspective-origin: 50% 42%;
+}
+
 [data-cylinder] {
   transform-style: preserve-3d;
-  --radius: calc(var(--panel-width) * 0.95);
+  --radius: min(40cqw, 19rem);
   display: grid;
   grid-template-columns: var(--panel-width);
   justify-content: center;
-  padding: 0;
+  align-items: center;
+  margin: 0;
+  padding: 0.25rem 0;
   list-style: none;
+  min-block-size: 13.5rem;
+  /* Prevent the Z=0 <ol> plane from intercepting clicks on negative-Z orbiting Devil Fruits */
+  pointer-events: none;
 }
-[data-cylinder-moving] { transition: --cylinder-angle 320ms ease-out; }
-[data-cylinder-role] {
+
+[data-cylinder] > li {
+  pointer-events: auto;
+}
+
+[data-cylinder-moving] {
+  transition: --cylinder-angle 460ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-cylinder] > [data-cylinder-role] {
   --phase: calc(var(--panel-angle) - var(--cylinder-angle));
   --sine: sin(var(--phase));
+  --cosine: cos(var(--phase));
   grid-area: 1 / 1;
-  padding: 1rem;
-  overflow-wrap: anywhere;
-  border: 1px solid var(--chart-ink);
-  background: var(--chart-surface);
-  /* Orbit around the cylinder and turn each face toward the reader. */
-  transform: translate3d(calc(var(--sine) * var(--radius)), 0, calc((cos(var(--phase)) - 1) * var(--radius)))
-    rotateY(calc(var(--sine) * -60deg));
+  display: grid;
+  justify-items: center;
+  transform:
+    translate3d(
+      calc(var(--sine) * var(--radius)),
+      calc((1 - var(--cosine)) * -0.7rem),
+      calc((var(--cosine) - 1) * var(--radius) * 0.65)
+    )
+    rotateY(calc(var(--sine) * -28deg))
+    scale(calc(0.76 + (var(--cosine) + 1) * 0.14));
+  opacity: clamp(0.72, calc(0.78 + var(--cosine) * 0.24), 1);
+  transition: opacity 240ms ease;
 }
-[data-cylinder-role='active'] { z-index: 1; }
-[data-cylinder-role='side'] { background: color-mix(in srgb, var(--chart-surface) 90%, var(--chart-ink)); }
-[data-cylinder] [data-project-links] { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+
+[data-cylinder] > [data-cylinder-role='active'] {
+  z-index: 5;
+}
+
+[data-cylinder] > [data-cylinder-role='side'] {
+  z-index: 2;
+}
+
+/* Hand-Drawn Devil Fruit Pokémon-Starter Pedestal Trigger (NO dark glass card!) */
+.fruit-orb-trigger {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 0.18rem;
+  inline-size: 100%;
+  padding: 0.45rem 0.6rem 0.65rem;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-dark);
+  font: inherit;
+  cursor: pointer;
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease, border-color 180ms ease;
+}
+
+.fruit-orb-trigger:hover {
+  transform: translateY(-5px);
+}
+
+[data-cylinder-role='active'] .fruit-orb-trigger {
+  background: transparent;
+  border-color: transparent;
+}
+
+[data-cylinder-role='active'] .devil-fruit-pedestal {
+  background: var(--chart-straw);
+  box-shadow:
+    inset 0 -3px 0 #d29c3a,
+    0 5px 0 rgba(37, 30, 26, 0.42);
+}
+
+[data-fruit-expanded='true'] .fruit-orb-title {
+  text-decoration: underline;
+  text-decoration-thickness: 2.5px;
+  text-underline-offset: 3px;
+  text-decoration-color: #7a231e;
+}
+
+.fruit-orb-title {
+  font-family: var(--chart-display);
+  font-weight: 700;
+  font-size: 1.05rem;
+  color: var(--ink-dark);
+}
+
+.fruit-orb-subtitle {
+  font-family: 'Klee One', var(--chart-display);
+  font-size: 0.78rem;
+  color: #3a234e;
+}
+
+/* 3D Extruded Hand-Drawn Devil Fruit Figurine */
+.devil-fruit-3d {
+  position: relative;
+  display: grid;
+  place-items: center;
+  inline-size: 7.4rem;
+  block-size: 7.8rem;
+  transform-style: preserve-3d;
+  animation: fruit-turntable-float 3.8s ease-in-out infinite;
+}
+
+.devil-fruit-3d[data-fruit-spinning='true'] {
+  animation: fruit-starter-choose 640ms cubic-bezier(0.22, 1, 0.36, 1) forwards, fruit-turntable-float 3.8s 640ms ease-in-out infinite;
+}
+
+.devil-fruit-stack {
+  position: relative;
+  z-index: 2;
+  inline-size: 6.5rem;
+  block-size: 6.5rem;
+  transform-style: preserve-3d;
+}
+
+.devil-fruit-layer {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  display: block;
+}
+
+/* Layered 3D depth slice effect so the hand-drawn SVG looks like a solid cel-shaded 3D cutout */
+.devil-fruit-layer--back {
+  transform: translateZ(-7px);
+  filter: brightness(0.45) contrast(1.4);
+}
+
+.devil-fruit-layer--mid {
+  transform: translateZ(-3.5px);
+  filter: brightness(0.72);
+}
+
+.devil-fruit-layer--front {
+  transform: translateZ(0px);
+}
+
+/* Hand-inked wooden circular starter pedestal */
+.devil-fruit-pedestal {
+  position: absolute;
+  inset-block-end: 0.3rem;
+  z-index: 1;
+  inline-size: 5.8rem;
+  block-size: 1.35rem;
+  border-radius: 50%;
+  background: #d8b57c;
+  border: 2.5px solid #2b211a;
+  box-shadow:
+    inset 0 -3px 0 #b88a4e,
+    0 4px 0 rgba(37, 30, 26, 0.32);
+}
+
+@keyframes fruit-turntable-float {
+  0%, 100% { transform: translateY(0px) rotateY(-12deg); }
+  50% { transform: translateY(-6px) rotateY(12deg); }
+}
+
+@keyframes fruit-starter-choose {
+  0% { transform: translateY(0) rotateY(0deg) scale(1); }
+  45% { transform: translateY(-14px) rotateY(190deg) scale(1.16); }
+  100% { transform: translateY(0) rotateY(360deg) scale(1); }
+}
+
+@media (max-width: 44rem) {
+  .cylinder-perspective {
+    --panel-width: min(56cqw, 11.75rem);
+  }
+  [data-cylinder] {
+    --radius: min(40cqw, 10.5rem);
+    min-block-size: 11.5rem;
+  }
+  .devil-fruit-3d {
+    inline-size: 6rem;
+    block-size: 6.4rem;
+  }
+  .devil-fruit-stack {
+    inline-size: 5.2rem;
+    block-size: 5.2rem;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  [data-cylinder] > li { transform: none; }
-  [data-cylinder] { transition: none; grid-template-columns: minmax(0, 1fr); }
-  [data-cylinder-role='side'] { display: none; }
+  [data-cylinder] {
+    transition: none;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    gap: 1rem;
+    min-block-size: 0;
+  }
+  [data-cylinder] > [data-cylinder-role] {
+    grid-area: auto;
+    transform: none;
+    opacity: 1;
+  }
+  .devil-fruit-3d,
+  .devil-fruit-3d[data-fruit-spinning='true'] {
+    animation: none;
+  }
 }

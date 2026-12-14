@@ -1,22 +1,68 @@
 #contact {
-  background: color-mix(in srgb, var(--chart-surface), var(--chart-ink) 6%);
-  border-block-start: 2px solid var(--chart-link);
-  padding: clamp(0.75rem, 4vw, 1.5rem);
+  border: 2.5px solid var(--ink-dark);
+  border-radius: 6px;
+  background:
+    radial-gradient(ellipse 90% 85% at 50% 45%, #faf1da 0%, #ecdab5 72%, #dfc696 100%);
+  color: var(--ink-dark);
+  padding: clamp(1.25rem, 4vw, 2.25rem);
+  box-shadow:
+    inset 0 0 0 4px rgba(156, 130, 92, 0.38),
+    inset 0 0 24px rgba(96, 68, 34, 0.18),
+    7px 7px 0 rgba(20, 32, 44, 0.5);
 }
-#contact-address { min-inline-size: 0; font-weight: 600; }
+
+#contact-address {
+  min-inline-size: 0;
+  font-family: var(--chart-display);
+  font-weight: 700;
+  font-size: clamp(1rem, 2.2vw, 1.2rem);
+  color: var(--ink-sepia);
+  border-bottom: 2px dashed #9c825c;
+  padding-block-end: 0.1rem;
+}
+
 #copy-email {
   min-block-size: 44px;
-  padding-inline: 0.75rem;
-  border: 2px solid var(--chart-navigation-ink);
-  border-radius: 0.375rem;
-  background: var(--chart-navigation);
-  color: var(--chart-navigation-ink);
-  font: inherit;
+  min-inline-size: 9rem;
+  padding: 0.45rem 1rem;
+  border: 2.5px solid var(--ink-dark);
+  border-radius: 5px;
+  background: var(--chart-straw);
+  color: var(--ink-dark);
+  font-family: var(--chart-display);
+  font-size: 0.92rem;
   font-weight: 700;
+  cursor: pointer;
+  box-shadow: 3px 3px 0 var(--ink-dark);
+  transition: transform 120ms ease, box-shadow 120ms ease, background-color 140ms ease;
 }
-[data-project-links] a,
-#contact li a {
-  display: inline-flex;
-  align-items: center;
-  min-block-size: 44px;
+
+#copy-email:hover {
+  background: #f8de88;
+  transform: translate(1px, 1px);
+  box-shadow: 2px 2px 0 var(--ink-dark);
+}
+
+#copy-email:active {
+  transform: translate(3px, 3px);
+  box-shadow: 0 0 0 var(--ink-dark);
+}
+
+#copy-email[data-copied='true'] {
+  background: #9ec488;
+  color: var(--ink-dark);
+}
+
+#copy-feedback {
+  margin: 0.65rem 0 0;
+}
+
+#copy-feedback:empty,
+#contact:has(#copy-email[data-copied]) #copy-feedback {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
 }

@@ -23,7 +23,7 @@ const FIXTURE = [
     notice: 'JohnnyCheck is unofficial and is not affiliated with, endorsed by or sponsored by St. John’s University, Rate My Professors or Ellucian.',
     fruit: 'Kakuchō Kakuchō no Mi', tech: 'browser extension',
     haki: ['Busoshoku / Armament Haki: Cloudflare Workers, Wrangler, Vitest, Playwright', 'Kenbunshoku / Observation Haki: KV, matching and caching layers'],
-    links: [['Repository', 'https://github.com/DarthCoder501/JohnnyCheck']] },
+    links: [['Try JohnnyCheck', 'https://chromewebstore.google.com/detail/red-storm-professor-ratin/fbbjgkdaglibafmfdfghbahjgmgcjebc'], ['Repository', 'https://github.com/DarthCoder501/JohnnyCheck']] },
 ] as const
 
 function render() {
@@ -48,14 +48,16 @@ describe('C03-1+ static project fronts', () => {
 })
 
 describe('C03-1− static readability and links', () => {
-  it('shows both faces without JS, one Repository link for JohnnyCheck and no placeholder links', () => {
+  it('shows both faces without JS, live and Repository links for JohnnyCheck and no placeholder links', () => {
     const articles = render()
     articles.forEach((a) => { expect(a.querySelector('.project-front')).not.toBeNull(); expect(a.querySelector('.project-back')).not.toBeNull(); expect(a.querySelector('[hidden]')).toBeNull() })
     const jc = articles[2]
-    expect([...jc.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['Repository'])
+    expect([...jc.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['Try JohnnyCheck', 'Repository'])
     for (const a of document.querySelectorAll('a')) expect(a.getAttribute('href')).toMatch(/^https:\/\/[^/]/)
     expect(jc.textContent).not.toMatch(/demo|recording|TypeScript/i)
-    expect(document.querySelectorAll('script, button').length).toBe(0)
+    expect(document.querySelectorAll('script').length).toBe(0)
+    expect(document.querySelectorAll('button[data-fruit-trigger]').length).toBe(3)
+    expect(document.querySelectorAll('button:not([data-fruit-trigger])').length).toBe(0)
   })
 })
 
