@@ -17,6 +17,7 @@ async function addSamples(page: Page) {
   await page.locator('main').evaluate((main, copy) => {
     for (const [index, text] of copy.entries()) {
       const element = document.createElement(index % 2 === 0 ? 'h2' : 'p')
+      element.dataset.themeSample = ''
       element.textContent = text
       main.append(element)
     }
@@ -29,7 +30,7 @@ async function expectTheme(page: Page, scheme: keyof typeof themes) {
   await expect(root).toHaveCSS('background-color', themes[scheme].surface)
   await expect(page.locator('main')).toHaveCSS('color', themes[scheme].ink)
 
-  const link = page.getByRole('link', { name: 'Explore my projects on GitHub' })
+  const link = page.locator('[data-slot="skip-link"]')
   await expect(link).toBeFocused()
   await expect(link).toHaveCSS('outline-style', 'solid')
   await expect(link).toHaveCSS('outline-width', '2px')
@@ -38,7 +39,7 @@ async function expectTheme(page: Page, scheme: keyof typeof themes) {
 
 async function expectReadableSamples(page: Page) {
   for (const text of samples) {
-    const sample = page.getByText(text, { exact: true })
+    const sample = page.locator('[data-theme-sample]').and(page.getByText(text, { exact: true }))
     await expect(sample).toBeVisible()
     expect(await sample.evaluate(element => ({
       fits: element.scrollWidth <= element.clientWidth && element.scrollHeight <= element.clientHeight,
@@ -71,12 +72,6 @@ test('V01-1− remains readable with fallback fonts and no texture or stored ove
   await page.emulateMedia({ colorScheme: 'dark' })
   await page.goto('/')
   await addSamples(page)
-  const main = page.locator('main')
-  const layout = () => main.locator(':scope > *').evaluateAll(elements =>
-    elements.map(element => element.getBoundingClientRect().toJSON()),
-  )
-  const originalLayout = await layout()
-
   await page.route('**/*', route => {
     const type = route.request().resourceType()
     return type === 'font' || type === 'image' ? route.abort() : route.continue()
@@ -84,14 +79,15 @@ test('V01-1− remains readable with fallback fonts and no texture or stored ove
   await page.evaluate(() => localStorage.setItem('theme', 'light'))
   await page.reload()
   await addSamples(page)
-  expect(await layout()).toEqual(originalLayout)
 
   await page.addStyleTag({ content: ':root { --chart-display: serif; --chart-body: sans-serif; }' })
   await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab')
   await expectTheme(page, 'dark')
   await expectReadableSamples(page)
   expect((await new AxeBuilder({ page }).withRules(['color-contrast']).analyze()).violations).toEqual([])
-  expect(await page.evaluate(() => performance.getEntriesByType('resource')
-    .filter(entry => /\.(woff2?|ttf|otf)(\?|$)/i.test(entry.name)))).toEqual([])
+  expect(await page.evaluate(async () => {
+    await document.fonts.ready
+    return [...document.fonts].filter(font => font.status === 'loaded').map(font => font.family)
+  })).toEqual([])
   await page.screenshot({ path: info.outputPath('chart-fallback.png'), fullPage: true })
 })

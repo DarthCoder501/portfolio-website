@@ -29,6 +29,7 @@ test('N01-1+ and N01-2+ track five bearings and restore Projects on reverse trav
 })
 
 test('N01-1− native keys move inside a tall role and passive scroll leaves history unchanged', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/#experience')
   const pose = page.locator('.log-pose')
   await expect(pose).toHaveAttribute('data-island', 'experience')
@@ -41,7 +42,7 @@ test('N01-1− native keys move inside a tall role and passive scroll leaves his
     await expect(pose).toHaveAttribute('data-island', 'experience')
   }
   await page.locator('#projects-heading').evaluate(heading => {
-    window.scrollBy(0, Math.ceil(heading.getBoundingClientRect().top - innerHeight / 3))
+    window.scrollBy({ top: Math.ceil(heading.getBoundingClientRect().top - innerHeight / 4), behavior: 'instant' })
   })
   await expect(pose).toHaveAttribute('data-island', 'projects')
   expect(await page.evaluate(() => history.length)).toBe(start.entries)
