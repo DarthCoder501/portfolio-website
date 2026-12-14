@@ -38,7 +38,7 @@ it('N01-1− renders hand-drawn Log Pose SVG, rotates needle to real voyage bear
   expect(observe).toHaveBeenCalledWith(document.body)
   expect(link.getAttribute('href')).toBe('#voyage-route')
   expect(link.querySelector('svg.log-pose-svg')).not.toBeNull()
-  expect(link.getAttribute('aria-label')).toBe('Open voyage map. Next island: East Blue, About.')
+  expect(link.getAttribute('aria-label')).toBe('Departure · Intro Next island: East Blue. Open voyage map.')
   expect(needle.style.transform).toBe('rotate(-45deg)')
 
   // Flythrough progress rotates the hand-drawn Log Pose needle to the scroll direction and shows Next island
@@ -59,7 +59,7 @@ it('N01-1− renders hand-drawn Log Pose SVG, rotates needle to real voyage bear
       islandLabel: 'Raftel · Contact', nextIslandLabel: null, nextIslandId: null, direction: null, bearing: null, isLast: true,
     },
   }))
-  expect(link.getAttribute('aria-label')).toBe('Voyage complete. Open map.')
+  expect(link.getAttribute('aria-label')).toBe('Raftel · Contact Voyage complete. Open voyage map.')
   expect(link.dataset.resting).toBe('true')
   expect(needle.style.transform).toBe('')
 

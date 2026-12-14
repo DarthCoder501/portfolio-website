@@ -128,10 +128,11 @@ export function mount({ root, events }: EnhancementContext) {
   const cue = doc.createElement('span')
   cue.className = 'log-pose-cue'
   cue.textContent = 'Next island: East Blue →'
-  tag.append(stageLabel, cue)
+  tag.append(stageLabel, ' ', cue)
 
   const description = doc.createElement('span')
   description.className = 'log-pose-description'
+  description.setAttribute('aria-hidden', 'true')
   link.append(charm, tag, description)
 
   link.addEventListener('keydown', event => {
@@ -165,15 +166,15 @@ export function mount({ root, events }: EnhancementContext) {
     const nextIsland = options?.nextIslandLabel !== undefined ? options.nextIslandLabel : (nextStop?.loreLabel ?? null)
     const arrow = directionArrow(options?.direction ?? null)
 
-    link.setAttribute('aria-label', nextStop ? `Open voyage map. Next island: ${nextStop.loreLabel}, ${nextStop.sectionLabel}.` : 'Voyage complete. Open map.')
-    description.textContent = nextIsland
-      ? `Scroll ${options?.direction ?? 'down'} ${arrow} · Next island: ${nextIsland}`
-      : 'Voyage complete · Click Log Pose for Voyage Map'
-
     stageLabel.textContent = options?.islandLabel ?? stop.label
     cue.textContent = nextIsland
       ? `Next island: ${nextIsland}${arrow ? ` ${arrow}` : ''}`
       : 'Voyage complete'
+
+    link.setAttribute('aria-label', `${stageLabel.textContent} ${cue.textContent}. Open voyage map.`)
+    description.textContent = nextIsland
+      ? `Scroll ${options?.direction ?? 'down'} ${arrow} · Next island: ${nextIsland}`
+      : 'Voyage complete · Click Log Pose for Voyage Map'
 
     if (isLast || bearing === null) {
       activeNeedle.style.display = 'none'

@@ -5,6 +5,7 @@
 | File | Intrinsic size (px) | Raw bytes | Surface | Source and credit |
 |---|---|---:|---|---|
 | sunny.svg | 640×320 | 2115 | Departure, wide crop | Original vector drawing of the Thousand Sunny and Straw Hat flag, after Eiichiro Oda’s ONE PIECE designs (Shueisha / Toei Animation) |
+| sunny-cutout.svg | 420×270 | 1930 | Departure and flythrough ship cutout | Original vector cutout of the Thousand Sunny and Straw Hat flag, after Eiichiro Oda’s ONE PIECE designs (Shueisha / Toei Animation) |
 | sunny-phone.svg | 360×300 | 2118 | Departure, up to 32rem | Original close crop of sunny.svg, same credit |
 | chart.svg | 600×300 | 1211 | Sailing chart, all widths | Original nautical chart, aligned to the portfolio’s P04 coordinates |
 | pose-active.svg | 64×64 | 653 | Chart legend, under sail | Original Log Pose interpretation after Eiichiro Oda’s ONE PIECE design (Shueisha / Toei Animation) |

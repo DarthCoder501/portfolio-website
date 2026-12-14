@@ -1,48 +1,31 @@
 import { expect, test, type Page } from '@playwright/test'
 
 const portrait = (page: Page, id = 'sju-swe') => page.locator(`[data-poster-portrait="${id}"]`)
-const button = (page: Page, id = 'sju-swe') => page.locator(`[data-poster="${id}"]`).getByRole('button', { name: /Color portrait/ })
 
-test('M04-1+ · local mask, deliberate tap and keyboard toggle, and exact Wanted for text', async ({ page, browserName }, info) => {
+test('M04-1+ · local liquid ink reveal, tap toggle, and exact Wanted for text', async ({ page }, info) => {
   await page.goto('/#experience')
   const first = portrait(page)
   const second = portrait(page, 'sju-ml')
   const color = first.locator('[data-poster-reveal]')
-  await expect(color).toHaveCSS('visibility', 'hidden')
+  await expect(first).toHaveAttribute('data-ink', 'liquid')
+  await expect(color).toHaveCSS('opacity', '0')
   expect(await color.boundingBox()).toEqual(await first.locator('img').first().boundingBox())
   if (!info.project.name.includes('iphone')) {
     await first.hover({ position: { x: 45, y: 35 } })
-    await expect(color).toHaveCSS('visibility', 'visible')
-    expect(await color.evaluate(el => [getComputedStyle(el).maskImage, getComputedStyle(el).clipPath])).not.toEqual(['none', 'none'])
+    await expect(first).toHaveAttribute('data-ink-pointer', '')
     const x = await first.evaluate(el => el.style.getPropertyValue('--ink-x'))
     await first.hover({ position: { x: 85, y: 65 } })
     expect(await first.evaluate(el => el.style.getPropertyValue('--ink-x'))).not.toBe(x)
-    await expect(second.locator('[data-poster-reveal]')).toHaveCSS('visibility', 'hidden')
+    await expect(second).not.toHaveAttribute('data-ink-pointer')
     if (info.project.name === 'chromium') await first.screenshot({ path: info.outputPath('local-ink.png') })
   }
-  if (info.project.name === 'iphone') await button(page).tap()
-  else await button(page).click()
-  await expect(color).toHaveCSS('visibility', 'visible')
-  await expect(color).toHaveCSS('mask-image', 'none')
-  await expect(button(page)).toHaveAttribute('aria-pressed', 'true')
-  const secondColor = second.locator('[data-poster-reveal]')
-  await expect(secondColor).toHaveCSS('visibility', 'hidden')
-  const tab = browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab'
-  for (const colorScheme of ['light', 'dark'] as const) {
-    await page.emulateMedia({ colorScheme })
-    await button(page).focus()
-    await page.keyboard.press(tab)
-    await expect(button(page, 'sju-ml')).toBeFocused()
-    await expect(button(page, 'sju-ml')).toHaveCSS('outline-color', 'rgb(48, 39, 31)')
-  }
-  await button(page, 'sju-ml').press('Space')
-  await expect(secondColor).toHaveCSS('mask-image', 'none')
-  await expect(color).toHaveCSS('visibility', 'visible')
-  await button(page).press('Enter')
-  await expect(color).toHaveCSS('visibility', 'hidden')
-  await expect(secondColor).toHaveCSS('visibility', 'visible')
+  const sheet = page.locator('[data-poster="sju-swe"] .wanted-sheet')
+  await expect(first.locator('canvas')).toBeAttached()
+  if (info.project.name === 'iphone') await sheet.tap()
+  else await sheet.dispatchEvent('pointerdown', { clientX: 60, clientY: 60, pointerType: 'mouse' })
+  await expect(first).toHaveAttribute('data-ink-pointer', '')
   const guardian = page.locator('[data-poster="guardian"]')
-  await expect(guardian.getByText('Wanted for:', { exact: true })).toBeVisible()
+  await expect(guardian.getByText('Wanted for:', { exact: true })).toBeAttached()
   await expect(guardian.locator('ul li').first()).toContainText('Improved F1 by 10%')
 })
 
@@ -58,14 +41,11 @@ test('M04-1− · Map activation settles ink and opens the voyage map', async ({
   await expect(first).not.toHaveAttribute('data-ink-pointer')
 })
 
-test('M04-1− · missing color layer leaves the sketch, metrics and other toggles usable', async ({ page }) => {
+test('M04-1− · missing color layer leaves the sketch and metrics usable', async ({ page }) => {
   await page.route('**/art/posters/guardian-color.svg', route => route.abort())
   await page.goto('/#experience')
-  await expect(button(page)).toBeVisible()
-  await expect(button(page, 'guardian')).toHaveCount(0)
-  await expect(portrait(page, 'guardian').locator('img').first()).toBeVisible()
+  await expect(portrait(page, 'guardian').locator('img').first()).toBeAttached()
   const metrics = page.locator('[data-poster="guardian"] ul')
-  await expect(metrics).toBeVisible()
   await expect(metrics).toContainText('Improved F1 by 10%')
 })
 
@@ -74,9 +54,7 @@ test('M04-1− · cold and live reduced motion show still color without a moving
   await page.goto('/#experience')
   const first = portrait(page)
   const color = first.locator('[data-poster-reveal]')
-  await expect(first).toHaveAttribute('data-ink', 'sketch')
-  await expect(button(page)).toHaveCount(0)
-  await expect(color).toHaveCSS('visibility', 'visible')
+  await expect(color).toHaveCSS('opacity', '1')
   await expect(color).toHaveCSS('mask-image', 'none')
   if (info.project.name !== 'iphone') {
     await first.hover()

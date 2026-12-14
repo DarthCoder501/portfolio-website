@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 async function checkPortfolio(page: Page, browserName: string, enhanced = false) {
   const main = page.getByRole('main')
   await expect(main.getByRole('heading', { level: 1, name: 'Joshua Peguero' })).toBeVisible()
-  await expect(main.getByText(/TheOneRec, Rotation, and JohnnyCheck/)).toBeVisible()
+  await expect(main.getByText(/building machine learning systems and software people use/)).toBeVisible()
   const projects = main.getByRole('link', { name: 'Explore my projects on GitHub' })
   await expect(projects).toHaveAttribute('href', 'https://github.com/DarthCoder501')
   await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab')

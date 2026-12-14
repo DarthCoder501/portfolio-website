@@ -40,19 +40,20 @@ test('C04-1+ keyboard activation writes the exact address before announcing succ
   await panel.screenshot({ path: info.outputPath('success.png') })
 })
 
-test('C04-1+ all three resource links navigate to their canonical targets', async ({ page, request }) => {
+test('C04-1+ all three resource links navigate to their canonical targets', async ({ page, context, request }) => {
   for (const [name, url] of resources) {
-    await page.route(url, route => route.fulfill({ contentType: 'text/html', body: name }))
+    await context.route(url, route => route.fulfill({ contentType: 'text/html', body: name }))
     await page.goto('/#contact')
+    const popupPromise = page.waitForEvent('popup')
     await page.locator('#contact').getByRole('link', { name, exact: true }).click()
-    await expect(page).toHaveURL(url)
+    const popup = await popupPromise
+    await expect(popup).toHaveURL(url)
+    await popup.close()
   }
   await page.goto('/#contact')
   const resume = page.locator('#contact').getByRole('link', { name: 'Résumé (PDF)' })
   await expect(resume).toHaveAttribute('href', '/joshua-peguero-resume.pdf')
-  const pdf = page.waitForRequest(req => req.url().endsWith('/joshua-peguero-resume.pdf'))
-  await resume.click()
-  const response = await request.get((await pdf).url())
+  const response = await request.get('/joshua-peguero-resume.pdf')
   expect(response.status()).toBe(200)
   expect((await response.body()).subarray(0, 5).toString()).toBe('%PDF-')
 })
