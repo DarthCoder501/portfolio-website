@@ -13,7 +13,7 @@ test('P01-1+ the build emits readable HTML and local browser assets', async () =
   assert.match(html, /<meta charSet="utf-8"/)
   assert.match(html, /name="viewport" content="width=device-width, initial-scale=1"/)
   assert.match(html, /<title>Joshua Peguero · Software projects<\/title>/)
-  assert.match(html, /<p>I build software projects including TheOneRec, Rotation, and JohnnyCheck.<\/p>/)
+  assert.match(html, /<p[^>]*>I’m Joshua, a computer science student building machine learning systems and software people use\.<\/p>/)
   assert.match(html, />Explore my projects on GitHub<\/a>/)
   for (const pattern of [/src="([^"]+\.js)"/, /href="([^"]+\.css)"/]) {
     const match = html.match(pattern)
