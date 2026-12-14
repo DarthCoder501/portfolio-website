@@ -1,0 +1,17 @@
+.hat-overlay {
+  position: fixed; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; user-select: none;
+  padding: max(12px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) max(12px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+}
+.hat-button {
+  position: absolute; inset-block-start: 0; inset-inline-start: 0; display: grid; place-items: center;
+  inline-size: 48px; block-size: 48px; padding: 0; border: 0; border-radius: 50%; background: transparent;
+  cursor: pointer; pointer-events: auto; touch-action: manipulation; filter: drop-shadow(0 2px 4px rgb(20 45 64 / 0.25));
+}
+.hat-button[data-hat-status='flying'], html[data-map-open='true'] .hat-button { pointer-events: none; }
+.hat-art { display: block; inline-size: 48px; block-size: 32px; pointer-events: none; }
+.hat-button[data-hat-fallback]::before {
+  content: ''; display: block; inline-size: 2rem; block-size: 1.25rem; border: 2px solid var(--chart-ink);
+  border-radius: 50%; background: linear-gradient(var(--chart-straw) 55%, var(--chart-signal) 55% 75%, var(--chart-straw) 75%);
+}
+@media (prefers-reduced-motion: reduce) { .hat-button { cursor: default; } }
+:root[data-motion='reduced'] .hat-button { cursor: default; }
