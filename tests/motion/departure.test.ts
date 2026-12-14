@@ -7,7 +7,7 @@ beforeEach(() => {
   vi.stubGlobal('matchMedia', vi.fn(() => Object.assign(new EventTarget(), { matches: false })))
   history.replaceState(null, '', '/')
   sessionStorage.clear()
-  vi.useFakeTimers()
+  vi.useFakeTimers({ toFake: ['performance', 'setTimeout', 'clearTimeout'] })
   document.body.innerHTML = '<a data-slot="skip-link" href="#about">Skip to East Blue</a><section id="intro"><h1 id="intro-heading">Joshua Peguero</h1></section>'
 })
 afterEach(() => {
@@ -101,7 +101,7 @@ test('M02-1− skips detached documents and documents without a skip link', asyn
   expect(sessionStorage.getItem('voyage-opening-seen')).toBeNull()
 })
 
-test.each(['map', 500, 501])('M02-1± renderer start eligibility after %s', async cause => {
+test.each(['map', 500, 501] as const)('M02-1± renderer start eligibility after %s', async cause => {
   const events = createVoyageEvents()
   const pending = mountDeparture(document, events)
   if (cause === 'map') document.documentElement.setAttribute('data-map-open', 'true')

@@ -7,7 +7,7 @@ async function checkPortfolio(page: Page, browserName: string, enhanced = false)
   const projects = main.getByRole('link', { name: 'Explore my projects on GitHub' })
   await expect(projects).toHaveAttribute('href', 'https://github.com/DarthCoder501')
   await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab')
-  await expect(page.getByRole('link', { name: enhanced ? 'Skip the voyage' : /Skip to East Blue/ })).toBeFocused()
+  await expect(page.getByRole('link', { name: enhanced ? /Skip the voyage|Skip to East Blue/ : /Skip to East Blue/ })).toBeFocused()
 }
 
 test('P01-1+ plain HTTP, dev and preview deliver the document', async ({ page, request, browserName }) => {

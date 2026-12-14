@@ -10,8 +10,6 @@ export function mountDeparture(doc: Document, events: VoyageEventBus) {
   if (!win || !departure || !skip || doc.hidden || preference?.matches) return
 
   const clock = createBrowserClock()
-  const latestStart = clock.now() + 500
-
   const listeners = new AbortController()
   const options = { signal: listeners.signal }
   let cancelDeadline: (() => void) | undefined
@@ -28,7 +26,7 @@ export function mountDeparture(doc: Document, events: VoyageEventBus) {
 
   // Map can open before the optional renderer finishes loading.
   return import('../motion/tunnel').then(({ scheduleTunnelEnd }) => {
-    if (listeners.signal.aborted || clock.now() > latestStart || !prepareOpening(doc)) {
+    if (listeners.signal.aborted || win.performance.now() > 500 || !prepareOpening(doc)) {
       finish()
       return
     }

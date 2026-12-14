@@ -140,12 +140,15 @@ test('M02-1− renderer failure retains the named flag, résumé and Map', async
   await map(page).click()
   await expect(page.getByRole('dialog')).toBeVisible()
 })
-for (const earlyExit of ['Map', 'late renderer']) test(`M02-1− ${earlyExit} before the renderer arrives keeps Departure settled`, async ({ page }) => {
+for (const earlyExit of ['Map', 'late renderer', 'late entry']) test(`M02-1− ${earlyExit} before the renderer arrives keeps Departure settled`, async ({ page }) => {
   await page.clock.install()
   let release!: () => void
   const held = new Promise<void>(resolve => { release = resolve })
-  await page.route(/\/assets\/(tunnel|departure)-[^/]+\.js$/, async route => { await held; await route.continue() })
-  await page.goto('/', { waitUntil: 'domcontentloaded' })
+  const chunk = earlyExit === 'late entry' ? '**/assets/index-*.js' : '**/assets/tunnel-*.js'
+  await page.route(chunk, async route => { await held; await route.continue() })
+  const requested = page.waitForRequest(chunk)
+  await page.goto('/', { waitUntil: 'commit' })
+  await requested
   try {
     if (earlyExit === 'Map') await map(page).press('Space')
     else await page.clock.fastForward(5500)
