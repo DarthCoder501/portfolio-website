@@ -1,3 +1,4 @@
+import '../styles/departure.css'
 import type { ClockAdapter } from './preferences'
 
 const openingDuration = 2000
