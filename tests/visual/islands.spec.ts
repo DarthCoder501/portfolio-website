@@ -30,8 +30,10 @@ for (const colorScheme of ['light', 'dark'] as const) {
     expect(await page.locator('[data-fruit-name]').last().evaluate(async el => (await document.fonts.load(getComputedStyle(el).font, 'Kakuchō')).some(face => face.family === 'Klee One'))).toBe(true)
     for (const [index, [title, fruit, tech]] of pairs.entries()) {
       const card = cards.nth(index)
+      if (index) await page.getByRole('button', { name: 'Next project' }).click()
       await expect(card.getByRole('heading', { name: title })).toBeVisible()
       await expect(card.locator('[data-project-outcome]')).toHaveCSS('font-weight', '700')
+      await page.getByRole('button', { name: `Flip to Devil Fruit card for ${title}` }).click()
       await expect(card.locator('[data-fruit-name]')).toHaveText(fruit)
       await expect(card.locator('[data-fruit-name]')).toHaveCSS('color', colorScheme === 'dark' ? 'rgb(255, 170, 165)' : 'rgb(147, 44, 48)')
       await expect(card.locator('[data-fruit-name] + [data-fruit-tech]')).toHaveText(tech)
@@ -66,9 +68,12 @@ test('V04-1− narrow art failure leaves links, fruit explanations and selectabl
   }
   const links = page.locator('[data-project-links] a, #contact li a')
   await expect(links).toHaveText(['Try TheOneRec', 'Repository', 'Try Rotation', 'Repository', 'Repository', 'GitHub', 'LinkedIn', 'Résumé (PDF)'])
-  for (const link of await links.all()) await link.click({ trial: true })
-  for (const [index, [, fruit, tech]] of pairs.entries()) {
+  for (const link of await page.locator('#contact li a').all()) await link.click({ trial: true })
+  for (const [index, [title, fruit, tech]] of pairs.entries()) {
     const card = page.locator('[data-project]').nth(index)
+    if (index) await page.getByRole('button', { name: 'Next project' }).click()
+    for (const link of await card.locator('[data-project-links] a').all()) await link.click({ trial: true })
+    await page.getByRole('button', { name: `Flip to Devil Fruit card for ${title}` }).click()
     await expect(card.locator('[data-fruit-name]:visible')).toHaveText(fruit)
     await expect(card.locator('[data-fruit-name] + [data-fruit-tech]:visible')).toHaveText(tech)
   }

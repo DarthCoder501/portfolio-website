@@ -22,6 +22,7 @@ function renderIdentity() {
 
 describe('C01-1+ Public identity matches the owner sources', () => {
   it('renders the name, pitch, both target roles, and exact public destinations', () => {
+    expect(new DOMParser().parseFromString(renderDocument(), 'text/html').doctype?.name).toBe('html')
     const { departure } = renderIdentity()
     const heading = departure.getByRole('heading', { name: 'Joshua Peguero', level: 1 })
     expect(heading.style.inlineSize).toBe('fit-content')
