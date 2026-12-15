@@ -1,8 +1,8 @@
 # Joshua Peguero’s Portfolio
 
-![Voyage Log. A hand-inked manga spread with a ship at sea, a compass, and a dotted route between islands.](assets/readme-voyage.svg)
+![The Thousand Sunny at sunset beside the Log Pose and my five-stop portfolio map.](assets/readme-voyage.svg)
 
-A *One Piece*–inspired portfolio for Joshua Peguero, a computer science student building machine learning systems and software. Follow the **Log Pose** from the opening scene to projects, experience, and contact.
+I’m Joshua Peguero, a computer science student building machine learning systems and software. I built my portfolio as a *One Piece*–inspired voyage. Follow the **Log Pose** to see what I’ve built, where I’ve worked, and how to reach me.
 
 [Résumé](public/joshua-peguero-resume.pdf) · [GitHub](https://github.com/DarthCoder501) · [LinkedIn](https://www.linkedin.com/in/joshua-peguero/)
 
@@ -10,13 +10,15 @@ A *One Piece*–inspired portfolio for Joshua Peguero, a computer science studen
 
 | Port | What you’ll find |
 | --- | --- |
-| **Departure** | Joshua’s introduction, the ship, and the route chart |
-| **East Blue** | Background and interests |
-| **Bounty Board** | Experience and leadership, illustrated as wanted posters |
-| **Grand Line** | Software and machine learning projects in a Devil Fruit carousel |
-| **Raftel** | Contact, résumé, and profiles |
+| **Departure** | My introduction, the Thousand Sunny, and the route chart |
+| **East Blue** | My background and interests |
+| **Bounty Board** | My experience and leadership, illustrated as wanted posters |
+| **Grand Line** | My software and machine learning projects in a Devil Fruit carousel |
+| **Raftel** | My contact details, résumé, and profiles |
 
 ## Chapter 02 · The Grand Line
+
+Here are three things I’ve worked on.
 
 - **TheOneRec** turns natural-language requests into anime recommendations. [Demo](https://the-one-rec-web.vercel.app) · [Source](https://github.com/DarthCoder501/theOneRec)
 - **Rotation** recommends fragrances based on weather, activity, and personal taste. [Demo](https://rotation-two.vercel.app) · [Source](https://github.com/DarthCoder501/rotation)
@@ -43,10 +45,8 @@ Open the local URL printed by Vite.
 | `npm run lint` | Run ESLint |
 | `npm test` | Run Vitest and the Node.js bootstrap checks |
 
-Vite builds the initial HTML from React and TypeScript. The section components live in [`src/sections/`](src/sections/), portfolio copy and links in [`src/content/`](src/content/), and the map and Log Pose logic in [`src/navigation/`](src/navigation/). [Project editing guide](docs/content/project-editing.md) · [Quality runners](docs/quality/runners.md)
+I built the portfolio with React and TypeScript, and I use Vite to generate the initial HTML. I keep section components in [`src/sections/`](src/sections/), my portfolio copy and links in [`src/content/`](src/content/), and the map and Log Pose logic in [`src/navigation/`](src/navigation/). [Project editing guide](docs/content/project-editing.md) · [Quality runners](docs/quality/runners.md)
 
 ---
 
-The cover is an original manga-inspired illustration for this README. The site’s fan art draws on Eiichiro Oda’s *One Piece* designs. [Voyage art](docs/art/voyage-inventory.md) · [Island art](docs/art/island-credits.md) · [Poster art](docs/art/poster-credits.md)
-
-Created in [T3 Code](https://t3.codes).
+I used the same Thousand Sunny, Log Pose, and chart art here as on my site. My portfolio’s fan art draws on Eiichiro Oda’s *One Piece* designs. [Voyage art](docs/art/voyage-inventory.md) · [Island art](docs/art/island-credits.md) · [Poster art](docs/art/poster-credits.md)
