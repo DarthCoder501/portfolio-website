@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="320" viewBox="0 0 960 320">
+  <title>Voyage Log manga spread</title>
+  <desc>An inked sailboat crosses rough water beside a compass and a dotted island route.</desc>
+  <defs>
+    <pattern id="dots" width="6" height="6" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#282624" opacity=".46"/>
+      <circle cx="5" cy="5" r=".65" fill="#282624" opacity=".3"/>
+    </pattern>
+    <pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(29)">
+      <path d="M1 0v7" stroke="#272321" stroke-width="1.2"/>
+    </pattern>
+    <clipPath id="sea"><path d="m17 18 629-2-18 285-611 3z"/></clipPath>
+  </defs>
+  <path fill="#f7f1e3" d="M0 0h960v320H0z"/>
+  <g fill="#fffaf0" stroke="#211e1c" stroke-width="4" stroke-linejoin="round">
+    <path d="m17 18 629-2-18 285-611 3z"/>
+    <path d="m658 16 285 3-1 127-292-3z"/>
+    <path d="m650 155 292 3v145l-301-3z"/>
+  </g>
+  <g clip-path="url(#sea)" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="479" cy="99" r="65" fill="url(#dots)" stroke="#211e1c" stroke-width="2"/>
+    <path d="M17 246q40-26 83-9t90-2q54-24 110 0t101-2q60-31 122-1t118-9v90H17Z" fill="url(#dots)" stroke="#211e1c" stroke-width="3"/>
+    <path d="M24 267q37-30 74-16m-72 35q52-25 112-20m-42 21q73-29 143-21m219-12q52-30 102-9m-70 27q45-17 85-11m-26 24q46-24 83-20M527 118l102-30m-83 45 91-12m-102 35 93-2m-105 27 106 13" fill="none" stroke="#211e1c" stroke-width="2"/>
+    <g stroke="#211e1c" stroke-width="4">
+      <path d="m371 221-4-151m-69 152 5-91m137 88 5-89" fill="none"/>
+      <path d="M366 76q29-13 53-8l-12 10 10 12q-29-4-49 10Z" fill="#9c3731"/>
+      <path d="M321 116q43 6 100-12-24 48-8 88-53 12-104 2 25-33 12-78ZM267 145q21 4 41-4-11 24-6 48-25 9-52 3 20-24 17-47ZM429 145q28 2 50-10-11 28-2 48-26 11-56 6 13-24 8-44Z" fill="#fffaf0"/>
+      <path d="M327 180q13-27 9-46 4 36-1 55l-20 1m114-4q10-12 13-31l1 31" fill="url(#hatch)" stroke-width="1.7"/>
+      <path d="M242 208q143 29 251-12l-31 47q-110 40-198 5Z" fill="#fffaf0"/>
+      <path d="M263 240q103 21 207-13l-9 16q-113 38-197 5Z" fill="url(#hatch)" stroke-width="2"/>
+      <path d="M269 226q92 25 198-10" fill="none" stroke-width="2"/>
+    </g>
+    <g fill="#211e1c" font-family="Georgia, serif" font-weight="bold" font-style="italic" transform="rotate(-5 58 68)">
+      <text x="43" y="97" font-size="57">VOYAGE</text>
+      <text x="48" y="152" font-size="60">LOG</text>
+    </g>
+    <path d="M51 165q50-12 129-10m-122 20 106-14" stroke="#9c3731" stroke-width="3" fill="none"/>
+  </g>
+  <g stroke="#211e1c" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M668 118q72-19 115-6t142-8m-250 22q56-9 88-5m85-79 79-11m-70 25 68-8m-67 20 69-2" fill="none"/>
+    <path d="M740 84q56 11 124-7l4 22q-65 19-127 6Z" fill="url(#hatch)"/>
+    <path d="M756 89c4-58 79-77 88-12 0 27-83 36-88 12Z" fill="#fffaf0"/>
+    <path d="M767 77q6-22 22-29m-18 43q26 8 52-4" fill="none"/>
+    <path d="m785 84 16-23 22-12-10 26Z" fill="#9c3731"/>
+    <circle cx="804" cy="69" r="3" fill="#fffaf0"/>
+    <path d="M660 163h271v129H652Z" fill="url(#dots)" stroke="none" opacity=".45"/>
+    <path d="M670 274q27-27 59-32 29-4 46 9 20 21 47-14 29-38 93-52" fill="none" stroke="#9c3731" stroke-width="3" stroke-dasharray="5 7"/>
+    <path d="m905 184 11-5 9 2m-19 8 20-17m-18-1 15 20M660 282l14-11 11 10m33-47 12-14 13 14m70 0 11-14 10 4 10 8" fill="none"/>
+    <path d="m686 195 13-3 4-13 4 13 13 3-13 4-4 13-4-13Z" fill="#fffaf0"/>
+  </g>
+</svg>
