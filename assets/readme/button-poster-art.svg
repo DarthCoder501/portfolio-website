@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="130" height="36" viewBox="0 0 130 36">
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <path d="m6 7 121 -1v27l-121 1Z" fill="#142d40"/>
+    <path d="m3 5 122 -2v26L3 31Z" fill="#efe0bd" stroke="#251e1a" stroke-width="2"/>
+    <path d="m8 26 13-1m-10-3 7-1" stroke="#9c825c"/>
+    <path d="m105 20 10-9m-7 0h7v7" fill="none" stroke="#251e1a" stroke-width="1.6"/>
+  </g>
+  <text x="58.5" y="22" text-anchor="middle" fill="#251e1a" font-family="Georgia, serif" font-size="16" font-weight="bold">Poster art</text>
+</svg>

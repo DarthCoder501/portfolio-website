@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="64" viewBox="0 0 720 64">
+  <path d="m4 7 711-3 1 55L3 61Z" fill="#142d40" stroke="#9c825c" stroke-width="3" stroke-linejoin="round"/>
+  <path d="m12 52 694 1m-42-34 35-2m-28 9 33-2m-23 8 21-1" fill="none" stroke="#e7aa65" stroke-width="2" stroke-linecap="round" opacity=".72"/>
+  <path d="m28 15 4 12 12 4-12 4-4 12-4-12-12-4 12-4Z" fill="#e7aa65" stroke="#faf1da" stroke-width="1.5" stroke-linejoin="round"/>
+  <text x="56" y="41" fill="#faf1da" font-family="Georgia, serif" font-size="28" font-weight="bold">The voyage</text>
+</svg>
