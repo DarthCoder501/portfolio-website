@@ -1,0 +1,48 @@
+/* Liquid cursor fluid reveal on Wanted Poster portraits (no Color portrait toggle button) */
+.liquid-reveal-canvas {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .wanted-sheet {
+    cursor: crosshair;
+    touch-action: pan-y pinch-zoom;
+  }
+
+  /* When canvas fluid simulation is active, hide static overlay img so the liquid canvas renders the color layer */
+  [data-ink='liquid'] [data-poster-reveal] {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  /* Fallback CSS fluid blob mask if canvas 2d context is unavailable */
+  [data-ink='sketch']:not([data-ink-pointer]) [data-poster-reveal] {
+    visibility: hidden;
+  }
+  [data-ink='sketch'][data-ink-pointer] [data-poster-reveal] {
+    clip-path: circle(3.6rem at var(--ink-x) var(--ink-y));
+  }
+  @supports (mask-image: radial-gradient(black, transparent)) {
+    [data-ink='sketch'][data-ink-pointer] [data-poster-reveal] {
+      clip-path: none;
+      mask-image:
+        radial-gradient(ellipse 3.8rem 3rem at var(--ink-x) var(--ink-y), black 92%, transparent),
+        radial-gradient(ellipse 1.8rem 1.6rem at calc(var(--ink-x) + 2.5rem) calc(var(--ink-y) - 0.7rem), black 90%, transparent),
+        radial-gradient(ellipse 1.6rem 1.8rem at calc(var(--ink-x) - 1.8rem) calc(var(--ink-y) + 1.6rem), black 90%, transparent);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .liquid-reveal-canvas {
+    display: none;
+  }
+  [data-poster-reveal] {
+    opacity: 1 !important;
+    visibility: visible !important;
+  }
+}

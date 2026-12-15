@@ -1,0 +1,6 @@
+rules:
+  - id: quality-scan-canary
+    message: Harmless P02 scanner test marker
+    languages: [generic]
+    severity: ERROR
+    pattern-regex: 'quality-scan-canary:[0-9a-f]{8}'

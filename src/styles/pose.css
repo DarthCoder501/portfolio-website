@@ -1,0 +1,145 @@
+html:has(.log-pose) {
+  --pose-bottom-inset: env(safe-area-inset-bottom, 0px);
+  scroll-padding-block-end: calc(6rem + var(--pose-bottom-inset));
+}
+
+body:has(.log-pose) {
+  --pose-clearance: calc(6rem + var(--pose-bottom-inset));
+}
+
+main:not([data-voyage-flythrough]):has(~ .log-pose) {
+  padding-block-end: var(--pose-clearance);
+}
+
+/* Authentic Hand-Drawn 3D Log Pose Compass — ZERO dark SaaS pill */
+.log-pose {
+  position: fixed;
+  inset-inline-end: calc(1.1rem + env(safe-area-inset-right, 0px));
+  inset-block-end: calc(1rem + var(--pose-bottom-inset));
+  z-index: 55;
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  color: var(--ink-dark);
+  text-decoration: none;
+  cursor: pointer;
+  perspective: 420px;
+}
+
+.log-pose-charm {
+  display: grid;
+  place-items: center;
+  inline-size: 4.5rem;
+  block-size: 4.5rem;
+  transform: rotateX(12deg) rotateY(-10deg);
+  transform-style: preserve-3d;
+  filter: drop-shadow(3px 5px 0 rgba(20, 32, 44, 0.45));
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), filter 220ms ease;
+}
+
+.log-pose:hover .log-pose-charm {
+  transform: rotateX(4deg) rotateY(8deg) translateY(-3px) scale(1.06);
+  filter: drop-shadow(5px 8px 0 rgba(20, 32, 44, 0.48));
+}
+
+.log-pose-svg {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: visible;
+}
+
+.log-pose-needle {
+  transform-origin: 32px 29px;
+  transition: transform 420ms cubic-bezier(0.34, 1.45, 0.64, 1);
+}
+
+.log-pose-svg [hidden] {
+  display: none;
+}
+
+/* Hand-inked parchment luggage tag beside the Log Pose */
+.log-pose-tag {
+  display: grid;
+  gap: 0.05rem;
+  padding: 0.38rem 0.7rem;
+  border: 2.5px solid var(--ink-dark);
+  border-radius: 5px;
+  background: linear-gradient(180deg, #faf1da 0%, #ead8b2 100%);
+  color: var(--ink-dark);
+  box-shadow: 3px 3px 0 var(--ink-dark);
+  text-align: start;
+  max-inline-size: 13.5rem;
+  transition: transform 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+}
+
+.log-pose:hover .log-pose-tag {
+  background: var(--chart-straw);
+  transform: translate(1px, 1px);
+  box-shadow: 2px 2px 0 var(--ink-dark);
+}
+
+.log-pose-stage {
+  font-family: var(--chart-display);
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #7a231e;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.log-pose-cue {
+  font-family: var(--chart-display);
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--ink-dark);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.log-pose-description {
+  display: none;
+  position: absolute;
+  inset-inline-end: 0;
+  inset-block-end: calc(100% + 0.55rem);
+  inline-size: max-content;
+  max-inline-size: 18rem;
+  padding: 0.48rem 0.75rem;
+  border: 2px solid var(--ink-dark);
+  border-radius: 5px;
+  background: #faf1da;
+  color: var(--ink-dark);
+  font-family: var(--chart-display);
+  font-size: 0.82rem;
+  font-weight: 600;
+  box-shadow: 3px 3px 0 var(--ink-dark);
+}
+
+.log-pose:not([data-dismissed]):is(:focus-visible, :hover) .log-pose-description {
+  display: block;
+}
+
+@media (max-width: 36rem) {
+  .log-pose {
+    inset-inline-end: 0.65rem;
+    inset-block-end: calc(0.65rem + var(--pose-bottom-inset));
+  }
+  .log-pose-charm {
+    inline-size: 3.8rem;
+    block-size: 3.8rem;
+  }
+  .log-pose-tag {
+    max-inline-size: 10.5rem;
+    padding: 0.28rem 0.52rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .log-pose-charm,
+  .log-pose-needle {
+    transition: none;
+  }
+}

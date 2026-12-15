@@ -1,0 +1,1 @@
+{"extends":"../../tsconfig.json","compilerOptions":{"allowJs":true,"allowImportingTsExtensions":true,"rootDir":"../..","noEmit":true},"include":[".","../../vitest.config.ts","../../playwright.config.ts","../../scripts/quality"]}

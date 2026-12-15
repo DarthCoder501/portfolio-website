@@ -1,0 +1,15 @@
+:root {
+  --chart-display: 'Palatino Linotype', 'Book Antiqua', Georgia, 'Times New Roman', serif;
+  --chart-poster: 'Times New Roman', Georgia, serif;
+  --chart-body: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-family: var(--chart-body);
+  line-height: 1.6;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--chart-display);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}

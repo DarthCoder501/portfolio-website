@@ -1,0 +1,17 @@
+/* First-paint reduced-motion defaults before JS enhancement loads. */
+@media (prefers-reduced-motion: reduce) {
+  :root { scroll-behavior: auto; }
+  [data-motion-effect], [data-motion-effect] * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+:root[data-motion='reduced'] { scroll-behavior: auto; }
+:root[data-motion='reduced'] [data-motion-effect],
+:root[data-motion='reduced'] [data-motion-effect] * {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}

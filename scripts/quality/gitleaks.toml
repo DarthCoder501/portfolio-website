@@ -1,0 +1,10 @@
+title = "portfolio-quality"
+[extend]
+useDefault = true
+[[rules]]
+id = "quality-scan-canary"
+description = "Harmless P02 scanner test marker"
+regex = '''quality-scan-canary:[0-9a-f]{8}'''
+keywords = ["quality-scan-canary"]
+[allowlist]
+paths = ['''(^|/)(node_modules|dist|reports|\.tools|\.stryker-tmp|test-results)/''', '''package-lock\.json''', '''(gitleaks\.toml|semgrep\.yml)$''']

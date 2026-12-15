@@ -1,0 +1,292 @@
+/* ============================================================================
+   Authentic One Piece Wanted Posters + Centered Sailing Sunny + Parchment Card
+   ============================================================================ */
+
+[data-board='posters'] {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 2.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Three-column composition: Wanted Poster | Centered Thousand Sunny | Parchment Card */
+.poster-stage-pair {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(16rem, 20rem) minmax(9rem, 12rem) minmax(17rem, 1fr);
+  align-items: center;
+  gap: clamp(0.75rem, 2vw, 1.35rem);
+}
+
+main:not([data-voyage-flythrough]) .poster-sea-channel {
+  display: none;
+}
+
+main:not([data-voyage-flythrough]) .poster-stage-pair {
+  grid-template-columns: minmax(0, 20rem) minmax(0, 1fr);
+}
+
+/* ---------- Authentic Aged Marine Wanted Sheet (Symmetric Left & Right Margins!) ---------- */
+.wanted-sheet {
+  position: relative;
+  container-type: inline-size;
+  padding: 1rem 1.15rem 0.85rem;
+  color: #36271c;
+  background:
+    radial-gradient(ellipse 88% 82% at 50% 46%, #ebe0c4 0%, #dccaa4 62%, #c1aa7e 100%);
+  border: 2px solid #3c2c1f;
+  border-radius: 3px;
+  box-shadow:
+    inset 0 0 28px rgba(74, 52, 28, 0.32),
+    inset 0 0 6px rgba(56, 38, 19, 0.24),
+    7px 7px 0 rgba(20, 32, 44, 0.48);
+  overflow: hidden;
+  user-select: text;
+}
+
+.wanted-sheet::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 14% 12%, rgba(92, 65, 36, 0.14), transparent 28%),
+    radial-gradient(circle at 88% 86%, rgba(84, 57, 29, 0.18), transparent 32%),
+    repeating-linear-gradient(
+      90deg,
+      rgba(68, 49, 28, 0.025) 0 1px,
+      transparent 1px 6px
+    );
+}
+
+.wanted-banner {
+  position: relative;
+  margin: 0 0 0.22rem;
+  font-family: var(--chart-poster);
+  font-weight: 900;
+  font-size: clamp(1.9rem, 19.5cqi, 3.4rem);
+  line-height: 0.94;
+  letter-spacing: 0.04em;
+  text-indent: 0.04em;
+  text-align: center;
+  color: #322419;
+  transform: scaleY(1.14);
+  transform-origin: center top;
+  text-shadow: 0 1px 0 rgba(255, 246, 224, 0.35);
+}
+
+.wanted-portrait-frame {
+  position: relative;
+  margin: 0.45rem 0 0.4rem;
+  border: 2px solid #3c2c1f;
+  background: #e9d9b4;
+  box-shadow: inset 0 0 12px rgba(48, 33, 18, 0.22);
+  overflow: hidden;
+}
+
+[data-poster-portrait] {
+  position: relative;
+  aspect-ratio: 200 / 146;
+  background: radial-gradient(ellipse, #efe2c4, #c5a87a);
+}
+
+[data-poster-portrait] img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+[data-poster-reveal] {
+  position: absolute;
+  inset: 0;
+}
+
+/* DEAD OR ALIVE + Curly Scroll Flourishes + Epithet + Berry Bounty */
+.wanted-ledger {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1.1rem minmax(0, 1fr) 1.1rem;
+  align-items: stretch;
+  gap: 0.15rem;
+  margin-block: 0.25rem 0.2rem;
+}
+
+.poster-flourish {
+  inline-size: 100%;
+  block-size: 100%;
+  color: #3d2c1f;
+  opacity: 0.92;
+}
+
+.poster-flourish--right {
+  transform: scaleX(-1);
+}
+
+.wanted-ledger-core {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 0.12rem;
+  padding-block: 0.05rem;
+}
+
+.wanted-clause {
+  margin: 0;
+  font-family: var(--chart-poster);
+  font-weight: 700;
+  font-size: clamp(0.7rem, 6.6cqi, 1.06rem);
+  letter-spacing: 0.2em;
+  text-indent: 0.2em;
+  line-height: 1.15;
+  color: #38281c;
+}
+
+.wanted-epithet {
+  margin: 0.06rem 0 0.16rem;
+  font-family: var(--chart-poster);
+  font-weight: 900;
+  font-size: clamp(0.92rem, 8.2cqi, 1.42rem);
+  line-height: 1.05;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #2f2117;
+  transform: scaleY(1.18);
+  overflow-wrap: break-word;
+}
+
+.wanted-bounty {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.16rem;
+  margin: 0.15rem 0 0;
+  font-family: var(--chart-poster);
+  font-weight: 700;
+  font-size: clamp(0.8rem, 7cqi, 1.2rem);
+  letter-spacing: 0.07em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: #34251a;
+}
+
+.poster-berry-glyph {
+  inline-size: 0.92em;
+  block-size: 1.12em;
+  flex-shrink: 0;
+  color: #34251a;
+}
+
+.wanted-bounty-dash {
+  margin-inline-start: -0.08em;
+}
+
+.wanted-footer {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 0.45rem;
+  margin-block-start: 0.28rem;
+}
+
+.wanted-fineprint {
+  display: grid;
+  gap: 0.06rem;
+  margin: 0;
+  font-family: var(--chart-body);
+  font-size: clamp(0.36rem, 2.35cqi, 0.46rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: 0.03em;
+  color: #4b392a;
+  opacity: 0.82;
+}
+
+.wanted-marine {
+  margin: 0;
+  font-family: var(--chart-poster);
+  font-weight: 900;
+  font-size: clamp(0.88rem, 7.4cqi, 1.26rem);
+  line-height: 0.9;
+  letter-spacing: 0.04em;
+  color: #3a2a1e;
+}
+
+/* ---------- Companion Hand-Inked Parchment Experience Card ---------- */
+.poster-dossier {
+  position: relative;
+  border: 2.5px solid var(--ink-dark);
+  border-radius: 6px;
+  background:
+    radial-gradient(ellipse 92% 88% at 50% 44%, #faf1da 0%, #efe0be 68%, #dfc99a 100%);
+  padding: clamp(1rem, 2.5vw, 1.65rem);
+  color: var(--ink-dark);
+  box-shadow:
+    inset 0 0 0 4px rgba(156, 130, 92, 0.35),
+    inset 0 0 22px rgba(96, 68, 34, 0.16),
+    7px 7px 0 rgba(20, 32, 44, 0.48);
+}
+
+.poster-dossier h3 {
+  margin: 0 0 0.2rem;
+  font-size: clamp(1.2rem, 2.3vw, 1.52rem);
+  color: var(--ink-dark);
+  border-bottom: 2px dashed #9c825c;
+  padding-block-end: 0.35rem;
+}
+
+.dossier-dates {
+  margin: 0.35rem 0 0.75rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #1c5470;
+}
+
+.dossier-label {
+  margin: 0 0 0.4rem;
+  font-family: var(--chart-display);
+  font-weight: 700;
+  font-size: 0.92rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #7a231e;
+}
+
+.dossier-highlights {
+  margin: 0;
+  padding-inline-start: 1.2rem;
+  display: grid;
+  gap: 0.48rem;
+  font-size: clamp(0.9rem, 1.45vw, 0.97rem);
+  line-height: 1.52;
+  color: var(--ink-sepia);
+}
+
+@media (max-width: 60rem) {
+  .poster-stage-pair {
+    grid-template-columns: minmax(14rem, 18rem) minmax(0, 1fr);
+  }
+  .poster-sea-channel {
+    display: none;
+  }
+}
+
+@media (max-width: 48rem) {
+  .poster-stage-pair,
+  main:not([data-voyage-flythrough]) .poster-stage-pair {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    gap: 0.85rem;
+  }
+  .wanted-sheet {
+    inline-size: min(17.5rem, 84vw);
+  }
+  .poster-dossier {
+    inline-size: 100%;
+  }
+}

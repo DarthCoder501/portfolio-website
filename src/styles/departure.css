@@ -1,0 +1,14 @@
+@media (prefers-reduced-motion: no-preference) {
+  #intro[data-departure='opening'] {
+    animation: departure-emerge 720ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  @keyframes departure-emerge {
+    from {
+      filter: blur(2px);
+    }
+    to {
+      filter: blur(0);
+    }
+  }
+}
