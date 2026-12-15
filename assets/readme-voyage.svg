@@ -4,11 +4,11 @@
   <!-- Panel artwork comes from public/art/voyage/sunny.svg, pose-active.svg, and chart.svg. -->
   <defs>
     <pattern id="paper-dots" width="6" height="6" patternUnits="userSpaceOnUse">
-      <circle cx="2" cy="2" r=".8" fill="#5a4838" opacity=".32"/>
+      <circle cx="2" cy="2" r=".8" fill="#c2e5eb" opacity=".24"/>
     </pattern>
   </defs>
-  <path d="M0 0h960v328H0z" fill="#faf1da"/>
-  <path d="M0 318q176-8 338 1t326 0 296-3v12H0Z" fill="#dcc699"/>
+  <path d="M0 0h960v328H0z" fill="#142d40"/>
+  <path d="M0 318q176-8 338 1t326 0 296-3v12H0Z" fill="#1d556e"/>
   <g transform="translate(14 13) scale(.94)">
       <rect width="640" height="320" fill="#142d40"/>
       <circle cx="427" cy="112" r="78" fill="#e7aa65"/>
@@ -35,9 +35,9 @@
       </g>
       <path d="M218 286q111 14 200-8" fill="none" stroke="#80a5ad" stroke-width="2"/>
   </g>
-  <path d="m631 13 315 2-1 132-314-1Z" fill="#efe0bd"/>
+  <path d="m631 13 315 2-1 132-314-1Z" fill="#142d40"/>
   <path d="m631 13 315 2-1 132-314-1Z" fill="url(#paper-dots)"/>
-  <g fill="none" stroke="#9c825c" stroke-width="2">
+  <g fill="none" stroke="#5394ab" stroke-width="2">
     <path d="m654 106 59-17m-52 28 69-14m-50 22 51-6m107-84 79-9m-63 21 72-6m-57 18 45-2"/>
   </g>
   <g transform="translate(718 1) scale(2.35)">
@@ -47,7 +47,7 @@
       <path d="M16 32q3-14 13-15m-8 26q11 4 22 0" fill="none" stroke="#faf1da" stroke-width="2.5" stroke-linecap="round"/>
       <path id="bearing" d="m19 38 6-12 19-8-3 20-9-5z" fill="#932c30"/><circle cx="32" cy="29" r="3" fill="#142d40"/>
   </g>
-  <path d="m631 158 315-1v158l-315-1Z" fill="#dcc699"/>
+  <path d="m631 158 315-1v158l-315-1Z" fill="#142d40"/>
   <g transform="translate(638 161) scale(.5)">
       <rect width="600" height="300" rx="16" fill="#e9d6aa"/>
       <rect x="8" y="8" width="584" height="284" rx="12" fill="none" stroke="#80654d"/>
@@ -66,7 +66,7 @@
         <path id="contact" d="m552 70 4 9 10 1-8 7 3 10-9-6-9 6 3-10-8-7 10-1z"/>
       </g>
   </g>
-  <g fill="none" stroke="#251e1a" stroke-width="4">
+  <g fill="none" stroke="#c58b53" stroke-width="3">
     <path d="m14 13 602-1 1 302-603 1Z"/>
     <path d="m631 13 315 2-1 132-314-1Z"/>
     <path d="m631 158 315-1v158l-315-1Z"/>
