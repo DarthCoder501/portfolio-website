@@ -91,7 +91,7 @@ export function mount({ root, events }: EnhancementContext) {
         item.removeAttribute('aria-current')
       }
     }
-    if (activeLink && navList && navList.scrollWidth > navList.clientWidth && typeof navList.scrollTo === 'function') {
+    if (activeLink && navList && navList.scrollWidth > navList.clientWidth) {
       const targetLeft = activeLink.offsetLeft - (navList.clientWidth - activeLink.offsetWidth) / 2
       try {
         navList.scrollTo({ left: Math.max(0, targetLeft), behavior: 'auto' })
@@ -159,18 +159,13 @@ export function mount({ root, events }: EnhancementContext) {
       return
     }
     updateFromScroll()
-    if (typeof window.requestAnimationFrame === 'function') {
-      let inRaf = true
-      const id = window.requestAnimationFrame(() => {
-        scrollFrame = 0
-        inRaf = false
-        if (scrollPending) {
-          scrollPending = false
-          updateFromScroll()
-        }
-      })
-      if (inRaf) scrollFrame = id
-    }
+    scrollFrame = window.requestAnimationFrame(() => {
+      scrollFrame = 0
+      if (scrollPending) {
+        scrollPending = false
+        updateFromScroll()
+      }
+    })
   }
 
   const onVoyageProgress = (event: Event) => {
@@ -198,7 +193,7 @@ export function mount({ root, events }: EnhancementContext) {
     dispose() {
       observer?.disconnect()
       if (scrollFrame !== 0) {
-        window.cancelAnimationFrame?.(scrollFrame)
+        window.cancelAnimationFrame(scrollFrame)
         scrollFrame = 0
       }
       doc.removeEventListener('voyage:progress', onVoyageProgress)

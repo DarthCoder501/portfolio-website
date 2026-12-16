@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest'
-import { getVoyageFlythrough, mountFlythrough } from '../../src/enhance/flythrough'
+import { getVoyageFlythrough } from '../../src/enhance/flythrough'
+import { mountFlythrough } from '../../src/enhance/responsive-voyage'
 import { createVoyageEvents } from '../../src/enhance/registry'
 import { activeStageSlot, flythroughDepth, slotScrollOffset } from '../../src/motion/flythrough'
 
@@ -99,9 +100,10 @@ it('flies the whole page in one direction across all stops and handles focus and
 
 it('keeps static layout when motion is reduced', () => {
   const { events } = buildPage(true)
-  mountFlythrough(document, events)
+  const dispose = mountFlythrough(document, events)
   expect(document.querySelector('main')?.dataset.voyageFlythrough).toBeUndefined()
   expect(document.querySelector('[data-voyage-runway]')).toBeNull()
+  dispose()
 })
 
 it('uses native scrolling on compact mobile viewports and cleanly switches across 768px', () => {
@@ -147,7 +149,7 @@ it('uses native scrolling on compact mobile viewports and cleanly switches acros
     query.includes('max-width')
       ? {
           get matches() { return compactMatches },
-          addEventListener: (_: string, fn: () => void) => compactListeners.add(fn),
+          addEventListener: (type: string, fn: () => void) => { if (type === 'change') compactListeners.add(fn) },
           removeEventListener: removeSpy,
         }
       : { matches: false }
@@ -161,6 +163,54 @@ it('uses native scrolling on compact mobile viewports and cleanly switches acros
   expect(document.querySelector('[data-voyage-runway]')).not.toBeNull()
 
   disposeMql()
-  expect(removeSpy).toHaveBeenCalledTimes(1)
+  expect(removeSpy).toHaveBeenCalledWith('change', expect.any(Function))
   expect(document.documentElement.dataset.voyageMobile).toBeUndefined()
+})
+
+it('stops on reduced motion, resumes once, and releases resize and event subscriptions', () => {
+  const { events } = buildPage()
+  vi.stubGlobal('innerWidth', 768)
+  const dispose = mountFlythrough(document, events)
+  expect(document.documentElement.dataset.voyageMobile).toBe('true')
+  const resize = () => window.dispatchEvent(new Event('resize'))
+  vi.stubGlobal('innerWidth', 769)
+  resize()
+  resize()
+  expect(document.querySelectorAll('[data-voyage-runway]')).toHaveLength(1)
+  events.emit('effect:cancel', { cause: 'skip' })
+  expect(getVoyageFlythrough(document)).toBeDefined()
+  events.emit('motion:change', { reduced: true })
+  resize()
+  expect(getVoyageFlythrough(document)).toBeUndefined()
+  expect(document.querySelector('nav [aria-current]')).toBeNull()
+  events.emit('motion:change', { reduced: false })
+  expect(getVoyageFlythrough(document)).toBeDefined()
+  events.emit('effect:cancel', { cause: 'reduced-motion' })
+  expect(getVoyageFlythrough(document)).toBeUndefined()
+  events.emit('motion:change', { reduced: false })
+  events.emit('effect:cancel', { cause: 'dispose' })
+  resize()
+  expect(getVoyageFlythrough(document)).toBeUndefined()
+  dispose()
+})
+
+it('releases the mobile layout and all subscriptions when the session is cancelled', () => {
+  const { events } = buildPage()
+  vi.stubGlobal('innerWidth', 380)
+  mountFlythrough(document, events)
+  const mobile = () => document.documentElement.dataset.voyageMobile
+  expect(mobile()).toBe('true')
+  events.emit('effect:cancel', { cause: 'reduced-motion' })
+  expect(mobile()).toBeUndefined()
+  window.dispatchEvent(new Event('resize'))
+  expect(mobile()).toBeUndefined()
+  events.emit('motion:change', { reduced: false })
+  expect(mobile()).toBe('true')
+  events.emit('effect:cancel', { cause: 'dispose' })
+  expect(mobile()).toBeUndefined()
+  events.emit('motion:change', { reduced: false })
+  expect(mobile()).toBeUndefined()
+  document.documentElement.dataset.voyageMobile = 'external'
+  events.emit('effect:cancel', { cause: 'dispose' })
+  expect(mobile()).toBe('external')
 })

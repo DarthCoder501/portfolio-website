@@ -9,7 +9,15 @@ interface FluidDrop {
   vy: number
   radius: number
   maxRadius: number
-  life: number
+  lifePermille: number
+}
+
+function getDrawingContext(canvas: HTMLCanvasElement) {
+  try {
+    return canvas.getContext('2d')
+  } catch {
+    // Canvas may be disabled by the browser. Keep the sketch visible.
+  }
 }
 
 /**
@@ -44,8 +52,7 @@ export function mountPosters(root: Document, events: VoyageEventBus) {
     canvas.className = 'liquid-reveal-canvas'
     canvas.setAttribute('aria-hidden', 'true')
 
-    let ctx: CanvasRenderingContext2D | null = null
-    try { ctx = canvas.getContext('2d') } catch { ctx = null }
+    const ctx = getDrawingContext(canvas)
     if (ctx) {
       portrait.append(canvas)
       portrait.dataset.ink = 'liquid'
@@ -75,7 +82,6 @@ export function mountPosters(root: Document, events: VoyageEventBus) {
     }
 
     const syncCanvasSize = () => {
-      if (!ctx) return
       const dpr = Math.min(isNarrowViewport() ? 1.5 : 2, window.devicePixelRatio || 1)
       const w = Math.max(1, Math.round(portrait.clientWidth * dpr))
       const h = Math.max(1, Math.round(portrait.clientHeight * dpr))
@@ -85,11 +91,7 @@ export function mountPosters(root: Document, events: VoyageEventBus) {
       }
     }
 
-    const drawFluid = () => {
-      if (!ctx) {
-        rafId = null
-        return
-      }
+    const drawFluid = (ctx: CanvasRenderingContext2D) => {
       if (!color.complete || !color.naturalWidth) {
         rafId = null
         return
@@ -109,9 +111,9 @@ export function mountPosters(root: Document, events: VoyageEventBus) {
         d.y += d.vy
         d.vx *= 0.92
         d.vy *= 0.92
-        d.life -= pointerActive ? 0.014 : 0.036
-        d.radius = d.maxRadius * Math.sin(Math.min(1, Math.max(0, d.life)) * Math.PI * 0.72)
-        if (d.life <= 0.02) drops.splice(i, 1)
+        d.lifePermille -= pointerActive ? 14 : 36
+        d.radius = d.maxRadius * Math.sin((d.lifePermille / 1000) * Math.PI * 0.72)
+        if (d.lifePermille <= 20) drops.splice(i, 1)
       }
 
       ctx.clearRect(0, 0, w, h)
@@ -122,6 +124,7 @@ export function mountPosters(root: Document, events: VoyageEventBus) {
 
       ctx.save()
       ctx.globalCompositeOperation = 'source-over'
+      ctx.fillStyle = '#000'
       const now = performance.now() * 0.005
 
       if (pointerActive) {
@@ -138,7 +141,6 @@ export function mountPosters(root: Document, events: VoyageEventBus) {
           else ctx.lineTo(px, py)
         }
         ctx.closePath()
-        ctx.fillStyle = '#000'
         ctx.fill()
       }
 
@@ -146,7 +148,6 @@ export function mountPosters(root: Document, events: VoyageEventBus) {
         const r = Math.max(1, d.radius * scaleX)
         ctx.beginPath()
         ctx.arc(d.x * scaleX, d.y * scaleY, r, 0, Math.PI * 2)
-        ctx.fillStyle = '#000'
         ctx.fill()
       }
 
@@ -154,11 +155,11 @@ export function mountPosters(root: Document, events: VoyageEventBus) {
       ctx.drawImage(color, 0, 0, w, h)
       ctx.restore()
 
-      rafId = requestAnimationFrame(drawFluid)
+      rafId = requestAnimationFrame(() => drawFluid(ctx))
     }
 
     const startFluid = () => {
-      if (ctx && rafId === null) rafId = requestAnimationFrame(drawFluid)
+      if (ctx && rafId === null) rafId = requestAnimationFrame(() => drawFluid(ctx))
     }
 
     const spawnAt = (clientX: number, clientY: number, burst = false) => {
@@ -194,11 +195,11 @@ export function mountPosters(root: Document, events: VoyageEventBus) {
           vy: dy * 0.14 + Math.sin(angle) * spread,
           radius: 14,
           maxRadius: burst ? 42 + Math.random() * 26 : 28 + Math.random() * 20,
-          life: 1,
+          lifePermille: 1000,
         })
       }
       const maxDrops = isNarrowViewport() ? 18 : 42
-      if (drops.length > maxDrops) drops.splice(0, drops.length - maxDrops)
+      drops.splice(0, drops.length - maxDrops)
       startFluid()
     }
 
@@ -217,7 +218,6 @@ export function mountPosters(root: Document, events: VoyageEventBus) {
     const leave = () => {
       pointerActive = false
       delete portrait.dataset.inkPointer
-      startFluid()
     }
     sheet.addEventListener('pointerleave', leave, options)
     sheet.addEventListener('pointercancel', leave, options)
