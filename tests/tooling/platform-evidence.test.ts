@@ -152,7 +152,7 @@ test('P03-1+ matrix lanes stay distinct from Linux Chromium; workflow stays leas
   expect(use.webkit?.browserName).toBe('webkit')
   expect(use.iphone?.defaultBrowserType ?? use.iphone?.browserName).toBe('webkit')
   const text = readFileSync(join(import.meta.dirname, '../../.github/workflows/quality.yml'), 'utf8').replaceAll('\r\n', '\n')
-  expect(text).toMatch(/if: matrix\.name == 'linux'\n +run: \|\n[^]*mcr\.microsoft\.com\/playwright:v\$\{version\}-noble[^]*platform-playwright\.config\.ts$/m)
+  expect(text).toMatch(/mcr\.microsoft\.com\/playwright:v\$\{version\}-noble" \\\n +npm exec --no -- playwright test --config tests\/tooling\/platform-playwright\.config\.ts$/m)
   expect(text).toMatch(/if: matrix\.name == 'windows'\n +run: npx playwright test .* --project=chromium$/m)
   expect(text).toMatch(/os: windows-latest/)
   expect(text).toMatch(/^permissions:\n {2}contents: read\n(?! )/m)
