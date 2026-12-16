@@ -1,0 +1,290 @@
+/* ============================================================================
+   Reverse Mountain Ascent & Laboon Grand Line Entrance Stages
+   Hand-inked storybook parchment plaques & animated waterfalls
+   ============================================================================ */
+
+main[data-voyage-flythrough] [data-voyage-stage].rm-stage {
+  inline-size: min(74rem, calc(100vw - 2rem));
+  max-block-size: calc(100dvh - 8.5rem);
+}
+
+.rm-stage-layout {
+  display: grid;
+  align-items: center;
+  gap: clamp(1rem, 2.5vw, 2rem);
+}
+
+.rm-stage-layout--ascent {
+  grid-template-columns: minmax(0, 1.32fr) minmax(17.5rem, 0.85fr);
+}
+
+.rm-stage-layout--laboon {
+  grid-template-columns: minmax(18rem, 0.82fr) minmax(0, 1.36fr);
+}
+
+.rm-scene {
+  position: relative;
+  inline-size: 100%;
+  display: grid;
+  place-items: center;
+}
+
+.rm-svg {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  max-block-size: min(58vh, 30rem);
+  overflow: visible;
+  filter: drop-shadow(0 8px 14px rgba(16, 36, 50, 0.28));
+}
+
+.rm-ship-anchor {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  pointer-events: none;
+}
+
+.rm-ship-anchor--ascent {
+  inset-inline-start: 50%;
+  inset-block-start: 50%;
+}
+
+.rm-ship-anchor--laboon {
+  inset-inline-start: 26%;
+  inset-block-start: 73%;
+}
+
+.rm-plaque {
+  margin-block-end: 1.25rem;
+}
+
+.rm-plaque-eyebrow {
+  margin: 0 0 0.3rem;
+  font-family: var(--chart-display);
+  font-style: italic;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: #7a231e;
+}
+
+.rm-plaque-title {
+  margin: 0;
+  font-family: var(--chart-display);
+  font-size: clamp(1.45rem, 2.8vw, 2rem);
+  line-height: 1.15;
+  color: #251e1a;
+}
+
+.rm-plaque-divider-wrap {
+  margin-block: 0.65rem 0.75rem;
+}
+
+.rm-plaque-divider {
+  display: block;
+  inline-size: min(14rem, 100%);
+  block-size: auto;
+}
+
+.rm-plaque-copy {
+  margin: 0;
+  font-size: clamp(0.95rem, 1.5vw, 1.05rem);
+  line-height: 1.58;
+  color: #3a2b20;
+}
+
+.rm-plaque-cue {
+  margin: 1rem 0 0;
+  font-family: var(--chart-display);
+  font-style: italic;
+  font-weight: 700;
+  font-size: 0.92rem;
+  color: #7a231e;
+}
+
+/* ---------- Continuous Animated Waterfalls, Foam, Clouds & Laboon ---------- */
+.rm-waterfall-stream--up {
+  animation: rm-stream-flow 1.25s linear infinite;
+}
+
+.rm-waterfall-stream--up-fast {
+  animation: rm-stream-flow 0.85s linear infinite;
+}
+
+.rm-waterfall-stream--up-slow {
+  animation: rm-stream-flow 1.75s linear infinite;
+}
+
+.rm-waterfall-stream--down {
+  animation: rm-stream-flow 1.15s linear infinite;
+}
+
+.rm-waterfall-stream--down-fast {
+  animation: rm-stream-flow 0.78s linear infinite;
+}
+
+.rm-waterfall-stream--down-slow {
+  animation: rm-stream-flow 1.6s linear infinite;
+}
+
+.rm-foam-pulse,
+.rm-splash-foam {
+  transform-box: fill-box;
+  transform-origin: center center;
+  animation: rm-foam-churn 2.4s ease-in-out infinite;
+}
+
+.rm-foam-pulse--summit {
+  animation-delay: -0.9s;
+}
+
+.rm-cloud {
+  transform-box: fill-box;
+  transform-origin: center center;
+}
+
+.rm-cloud--left {
+  animation: rm-cloud-drift 9s ease-in-out infinite alternate;
+}
+
+.rm-cloud--right {
+  animation: rm-cloud-drift 11s ease-in-out infinite alternate-reverse;
+}
+
+.rm-laboon-group {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: rm-laboon-bob 3.6s ease-in-out infinite;
+}
+
+.rm-spout {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: rm-spout-pulse 2.2s ease-in-out infinite;
+}
+
+.rm-spout-drop {
+  transform-box: fill-box;
+  transform-origin: center center;
+  animation: rm-spout-sparkle 2.2s ease-in-out infinite;
+}
+
+.rm-lighthouse-glow {
+  transform-box: fill-box;
+  transform-origin: center center;
+  animation: rm-beacon-pulse 3.2s ease-in-out infinite;
+}
+
+@keyframes rm-stream-flow {
+  from { stroke-dashoffset: 0; }
+  to { stroke-dashoffset: -96; }
+}
+
+@keyframes rm-foam-churn {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-2.5px) scale(1.03, 0.97); }
+}
+
+@keyframes rm-cloud-drift {
+  0% { transform: translateX(-6px); }
+  100% { transform: translateX(6px); }
+}
+
+@keyframes rm-laboon-bob {
+  0%, 100% { transform: translateY(0) rotate(-0.6deg); }
+  50% { transform: translateY(-6px) rotate(0.7deg); }
+}
+
+@keyframes rm-spout-pulse {
+  0%, 100% { transform: scaleY(0.95) scaleX(0.98); opacity: 0.9; }
+  50% { transform: scaleY(1.06) scaleX(1.03); opacity: 1; }
+}
+
+@keyframes rm-spout-sparkle {
+  0%, 100% { transform: translateY(0) scale(0.92); opacity: 0.78; }
+  50% { transform: translateY(-4px) scale(1.12); opacity: 1; }
+}
+
+@keyframes rm-beacon-pulse {
+  0%, 100% { transform: scale(0.94); opacity: 0.75; }
+  50% { transform: scale(1.08); opacity: 1; }
+}
+
+.voyage-viewport[data-ship-layer='mountain'] main[data-voyage-flythrough] [data-voyage-stage]:not([data-stage-active], [data-reverse-mountain]) {
+  visibility: hidden;
+}
+
+@media (max-width: 56rem) {
+  .voyage-viewport[data-ship-layer='mountain'] main[data-voyage-flythrough] [data-voyage-stage]:not([data-stage-active]) {
+    visibility: hidden;
+  }
+
+  .rm-stage-layout--ascent,
+  .rm-stage-layout--laboon {
+    grid-template-columns: 1fr;
+    gap: 0.75rem;
+    justify-items: center;
+  }
+
+  .rm-scene--laboon {
+    order: -1;
+  }
+
+  .rm-svg {
+    max-block-size: min(34dvh, 17rem);
+    max-inline-size: 100%;
+  }
+
+  .rm-ship-anchor--laboon {
+    inset-inline-start: 24%;
+    inset-block-start: 70%;
+  }
+
+  .voyage-viewport[data-ship-layer='mountain'] .voyage-sunny-sail img {
+    inline-size: clamp(3.6rem, 19vw, 5.2rem);
+  }
+
+  .rm-plaque {
+    inline-size: 100%;
+    padding: 0.95rem 1.05rem;
+    margin-block-end: 0;
+  }
+
+  .rm-plaque-title {
+    font-size: 1.32rem;
+  }
+
+  .rm-plaque-copy {
+    font-size: 0.9rem;
+    line-height: 1.48;
+  }
+
+  .rm-plaque-cue {
+    margin-block-start: 0.6rem;
+    font-size: 0.84rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rm-waterfall-stream,
+  .rm-foam-pulse,
+  .rm-splash-foam,
+  .rm-cloud,
+  .rm-laboon-group,
+  .rm-spout,
+  .rm-spout-drop,
+  .rm-lighthouse-glow {
+    animation: none !important;
+  }
+}
+
+:root[data-motion='reduced'] .rm-waterfall-stream,
+:root[data-motion='reduced'] .rm-foam-pulse,
+:root[data-motion='reduced'] .rm-splash-foam,
+:root[data-motion='reduced'] .rm-cloud,
+:root[data-motion='reduced'] .rm-laboon-group,
+:root[data-motion='reduced'] .rm-spout,
+:root[data-motion='reduced'] .rm-spout-drop,
+:root[data-motion='reduced'] .rm-lighthouse-glow {
+  animation: none !important;
+}

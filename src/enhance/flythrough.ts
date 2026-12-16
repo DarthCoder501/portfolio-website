@@ -1,17 +1,22 @@
+import { buildLaboonWelcomeStage, buildReverseMountainStage } from '../art/reverse-mountain'
 import { createVoyageRoute, getNextRouteStop, isIslandId, type IslandId } from '../content/route'
 import {
   activeStageSlot,
+  computeShipPose,
   directionBearing,
   firstSlotForIsland,
   flythroughDepth,
   slotScrollOffset,
   type ScrollDirection,
+  type ShipDock,
   type VoyageProgressDetail,
+  type VoyageStageKind,
   type VoyageStageSpec,
 } from '../motion/flythrough'
 import { getReducedMotionQuery } from '../motion/preferences'
 import type { VoyageEventBus } from './registry'
 import '../styles/flythrough.css'
+import '../styles/reverse-mountain.css'
 
 export interface VoyageFlythroughController {
   readonly stages: readonly VoyageStageSpec[]
@@ -29,6 +34,7 @@ export function getVoyageFlythrough(doc: Document): VoyageFlythroughController |
 interface StageEntry extends VoyageStageSpec {
   readonly element: HTMLElement
   readonly shipChannel: HTMLElement | null
+  readonly shipAnchor: HTMLElement | null
 }
 
 /**
@@ -37,13 +43,51 @@ interface StageEntry extends VoyageStageSpec {
  */
 function collectStages(main: HTMLElement): StageEntry[] {
   const routeById = new Map(createVoyageRoute().map(stop => [stop.id, stop]))
-  const raw: Array<{ islandId: IslandId; direction: ScrollDirection | null; element: HTMLElement }> = []
+  const raw: Array<{
+    islandId: IslandId
+    direction: ScrollDirection | null
+    element: HTMLElement
+    stageKind: VoyageStageKind
+    islandLabel?: string
+    nextIslandLabel?: string
+  }> = []
 
   const intro = main.querySelector<HTMLElement>('section#intro')
-  if (intro) raw.push({ islandId: 'intro', direction: 'right', element: intro })
+  if (intro) raw.push({ islandId: 'intro', direction: 'right', element: intro, stageKind: 'island' })
 
   const about = main.querySelector<HTMLElement>('section#about')
-  if (about) raw.push({ islandId: 'about', direction: 'down', element: about })
+  const ascent = main.querySelector<HTMLElement>('[data-reverse-mountain="ascent"]')
+  const laboon = main.querySelector<HTMLElement>('[data-reverse-mountain="laboon"]')
+
+  if (about) {
+    raw.push({
+      islandId: 'about',
+      direction: 'down',
+      element: about,
+      stageKind: 'island',
+      nextIslandLabel: 'Reverse Mountain',
+    })
+  }
+  if (ascent) {
+    raw.push({
+      islandId: 'about',
+      direction: 'down',
+      element: ascent,
+      stageKind: 'reverse-mountain-ascent',
+      islandLabel: 'Reverse Mountain · Ascent',
+      nextIslandLabel: 'Twin Capes',
+    })
+  }
+  if (laboon) {
+    raw.push({
+      islandId: 'about',
+      direction: 'down',
+      element: laboon,
+      stageKind: 'reverse-mountain-laboon',
+      islandLabel: 'Grand Line · Twin Capes',
+      nextIslandLabel: 'Bounty Board',
+    })
+  }
 
   const experience = main.querySelector<HTMLElement>('section#experience')
   if (experience) {
@@ -55,20 +99,21 @@ function collectStages(main: HTMLElement): StageEntry[] {
         islandId: 'experience',
         direction: posterDirs[index % posterDirs.length],
         element: poster,
+        stageKind: 'poster',
       })
     })
     const recognition = experience.querySelector<HTMLElement>('[data-strip="recognition"]')
     if (recognition) {
-      raw.push({ islandId: 'experience', direction: 'right', element: recognition })
+      raw.push({ islandId: 'experience', direction: 'right', element: recognition, stageKind: 'island' })
     }
   }
 
   const projects = main.querySelector<HTMLElement>('section#projects')
   // Grand Line exits downward so horizontal swipe stays 100% free for the Devil Fruit carousel
-  if (projects) raw.push({ islandId: 'projects', direction: 'down', element: projects })
+  if (projects) raw.push({ islandId: 'projects', direction: 'down', element: projects, stageKind: 'island' })
 
   const contact = main.querySelector<HTMLElement>('section#contact')
-  if (contact) raw.push({ islandId: 'contact', direction: null, element: contact })
+  if (contact) raw.push({ islandId: 'contact', direction: null, element: contact, stageKind: 'island' })
 
   return raw.map((item, slot) => {
     const stop = routeById.get(item.islandId)!
@@ -76,20 +121,22 @@ function collectStages(main: HTMLElement): StageEntry[] {
     const isLast = slot === raw.length - 1
     const dir = isLast ? null : item.direction
     // How this stage enters from the previous stage's direction
-    const prevDir = slot > 0 ? raw[slot - 1].direction : null
+    const prevDir = raw[slot - 1]?.direction
     const enterX = prevDir === 'right' ? 38 : prevDir === 'left' ? -38 : 0
 
     return {
       slot,
       islandId: item.islandId,
-      islandLabel: stop.label,
-      nextIslandLabel: nextStop ? nextStop.loreLabel : null,
-      nextIslandId: nextStop ? nextStop.id : null,
+      islandLabel: item.islandLabel ?? stop.label,
+      nextIslandLabel: item.nextIslandLabel ?? nextStop?.loreLabel ?? null,
+      nextIslandId: nextStop?.id ?? null,
       direction: dir,
       bearing: directionBearing(dir),
       enterX,
+      stageKind: item.stageKind,
       element: item.element,
       shipChannel: item.element.querySelector('.poster-sea-channel'),
+      shipAnchor: item.element.querySelector<HTMLElement>('[data-ship-anchor]'),
     }
   })
 }
@@ -110,23 +157,41 @@ function buildSeaBackdrop(doc: Document): HTMLElement {
         <div class="voyage-sea-lane"></div>
       </div>
     </div>
-    <div class="voyage-sunny-sail">
-      <img src="/art/voyage/sunny-cutout.svg" alt="" width="240" height="154" />
-      <span class="voyage-ship-wake"></span>
-    </div>
   `
   return world
+}
+
+function buildSunnyShip(doc: Document): HTMLElement {
+  const ship = doc.createElement('div')
+  ship.className = 'voyage-sunny-sail'
+  ship.setAttribute('aria-hidden', 'true')
+  ship.innerHTML = `
+    <img src="/art/voyage/sunny-cutout.svg" alt="" width="240" height="154" />
+    <span class="voyage-ship-wake"></span>
+  `
+  return ship
 }
 
 export function mountFlythrough(root: Document, events: VoyageEventBus) {
   const doc = root
   const view = doc.defaultView
   const main = doc.querySelector<HTMLElement>('main')
-  const preference = view?.matchMedia?.(getReducedMotionQuery())
-  if (!view || !main || !preference || preference.matches) return () => {}
+  if (!view || !main) return () => {}
+  const preference = view.matchMedia?.(getReducedMotionQuery())
+  if (!preference || preference.matches) return () => {}
+
+  const injectedStages: HTMLElement[] = []
+  const aboutSection = main.querySelector<HTMLElement>('section#about')
+  if (aboutSection) {
+    const ascentStage = buildReverseMountainStage(doc)
+    const laboonStage = buildLaboonWelcomeStage(doc)
+    aboutSection.after(ascentStage, laboonStage)
+    injectedStages.push(ascentStage, laboonStage)
+  }
 
   const stages = collectStages(main)
   const count = stages.length
+  // An injected mountain always brings the route to at least three stages.
   if (count < 2) return () => {}
 
   const runway = doc.createElement('div')
@@ -139,8 +204,9 @@ export function mountFlythrough(root: Document, events: VoyageEventBus) {
   viewport.dataset.voyageViewport = ''
 
   const seaWorld = buildSeaBackdrop(doc)
+  const sunnyShip = buildSunnyShip(doc)
   main.before(runway)
-  viewport.append(seaWorld, main)
+  viewport.append(seaWorld, main, sunnyShip)
   runway.append(viewport)
 
   main.dataset.voyageFlythrough = ''
@@ -158,7 +224,7 @@ export function mountFlythrough(root: Document, events: VoyageEventBus) {
   const navLinks = [...doc.querySelectorAll<HTMLAnchorElement>('header nav[aria-label="Voyage route"] a[href^="#"]')]
   const listeners = new AbortController()
   let currentDepth = 0
-  let currentSlot = -1
+  let currentSlot: number
   let dockedSlot = 0
   let currentIsland: IslandId | null = null
   let frame = 0
@@ -167,9 +233,39 @@ export function mountFlythrough(root: Document, events: VoyageEventBus) {
   let touching = false
 
   // Offset coordinates stay fixed while the stage itself moves in perspective.
-  const shipDock = ({ shipChannel }: StageEntry) => shipChannel?.offsetWidth
-    ? (view.innerWidth - shipChannel.parentElement!.offsetWidth) / 2 + shipChannel.offsetLeft + shipChannel.offsetWidth / 2
-    : view.innerWidth / 2
+  const resolveShipDock = (stage: StageEntry): ShipDock => {
+    if (stage.shipAnchor && stage.element.offsetWidth > 0 && stage.element.offsetHeight > 0) {
+      let localX = stage.shipAnchor.offsetLeft + stage.shipAnchor.offsetWidth / 2
+      let localY = stage.shipAnchor.offsetTop + stage.shipAnchor.offsetHeight / 2
+      for (
+        let parent = stage.shipAnchor.offsetParent as HTMLElement | null;
+        parent && parent !== stage.element && stage.element.contains(parent);
+        parent = parent.offsetParent as HTMLElement | null
+      ) {
+        localX += parent.offsetLeft
+        localY += parent.offsetTop
+      }
+      const stageLeft = (view.innerWidth - stage.element.offsetWidth) / 2
+      const stageTop = (view.innerHeight - stage.element.offsetHeight) / 2
+      return {
+        x: stageLeft + localX,
+        yPct: ((stageTop + localY) / Math.max(1, view.innerHeight)) * 100,
+      }
+    }
+    if (stage.shipChannel?.offsetWidth) {
+      const x = (view.innerWidth - stage.shipChannel.parentElement!.offsetWidth) / 2
+        + stage.shipChannel.offsetLeft
+        + stage.shipChannel.offsetWidth / 2
+      return { x, yPct: 53 }
+    }
+    if (stage.stageKind === 'reverse-mountain-ascent') {
+      return { x: view.innerWidth * 0.34, yPct: 50 }
+    }
+    if (stage.stageKind === 'reverse-mountain-laboon') {
+      return { x: view.innerWidth * 0.53, yPct: 68 }
+    }
+    return { x: view.innerWidth / 2, yPct: 87 }
+  }
 
   const getSpan = () => Math.max(1, runway.offsetHeight - view.innerHeight)
   const getRunwayTop = () => runway.getBoundingClientRect().top + view.scrollY
@@ -186,7 +282,7 @@ export function mountFlythrough(root: Document, events: VoyageEventBus) {
 
   const updateNavCurrent = (islandId: IslandId) => {
     for (const link of navLinks) {
-      const target = link.getAttribute('href')?.slice(1)
+      const target = link.hash.slice(1)
       if (target === islandId) link.setAttribute('aria-current', 'location')
       else link.removeAttribute('aria-current')
     }
@@ -198,25 +294,26 @@ export function mountFlythrough(root: Document, events: VoyageEventBus) {
     const scrolled = -runway.getBoundingClientRect().top
     currentDepth = flythroughDepth(scrolled, span, count)
 
-    const lowerIdx = Math.min(count - 1, Math.max(0, Math.floor(currentDepth)))
+    const lowerIdx = Math.floor(currentDepth)
     const upperIdx = Math.min(count - 1, lowerIdx + 1)
     const frac = currentDepth - lowerIdx
     const from = stages[lowerIdx]
     const to = stages[upperIdx]
     const travel = Math.sin(frac * Math.PI)
-    const horizontal = from.direction === 'left' ? -1 : from.direction === 'right' ? 1 : 0
-    const shipX = shipDock(from) * (1 - frac) + shipDock(to) * frac
-    const dockY = (stage: StageEntry) => stage.shipChannel?.offsetWidth ? 0.53 : 0.87
-    const shipY = dockY(from) * (1 - frac) + dockY(to) * frac
-    viewport.style.setProperty('--ship-x', `calc(${shipX}px + ${horizontal * travel * 13}vw)`)
-    viewport.style.setProperty('--ship-y', `${(shipY + (horizontal === 0 ? travel * 0.1 : 0)) * 100}%`)
+    const pose = computeShipPose(currentDepth, stages, resolveShipDock(from), resolveShipDock(to), view.innerHeight)
+    viewport.style.setProperty('--ship-x', pose.xExpr)
+    viewport.style.setProperty('--ship-y', `${pose.yPct.toFixed(2)}%`)
+    viewport.style.setProperty('--ship-tilt', `${pose.tiltDeg.toFixed(2)}deg`)
+    viewport.style.setProperty('--ship-scale', `${pose.scale.toFixed(3)}`)
+    if (pose.onMountain) viewport.dataset.shipLayer = 'mountain'
+    else delete viewport.dataset.shipLayer
     viewport.toggleAttribute('data-ship-underway', currentDepth > 0.03)
-    viewport.toggleAttribute('data-ship-port', horizontal === -1 && travel > 0.04)
+    viewport.toggleAttribute('data-ship-port', from.direction === 'left' && Math.sign(travel - 0.04) === 1)
 
     const driftX = (stages[lowerIdx].enterX * (1 - frac) + stages[upperIdx].enterX * frac) * 0.16
 
     viewport.style.setProperty('--voyage-depth', currentDepth.toFixed(4))
-    viewport.style.setProperty('--voyage-progress', (count > 1 ? currentDepth / (count - 1) : 0).toFixed(4))
+    viewport.style.setProperty('--voyage-progress', (currentDepth / (count - 1)).toFixed(4))
     viewport.style.setProperty('--voyage-drift-x', `${driftX.toFixed(2)}vw`)
 
     const slot = activeStageSlot(currentDepth, count)
@@ -294,18 +391,17 @@ export function mountFlythrough(root: Document, events: VoyageEventBus) {
   const WHEEL_MIN_REPEAT_MS = 480
   let wheelDirection = 0
   let wheelDistance = 0
-  let wheelLastEventAt = -Infinity
-  let wheelLastStepAt = -Infinity
+  let wheelLastEventAt = 0
+  let wheelLastStepAt: number | null = null
   let wheelPrevAbs = 0
-  let wheelLatched = false
 
   const onWheel = (event: WheelEvent) => {
     if (event.ctrlKey || doc.documentElement.hasAttribute('data-map-open')) return
-    const target = event.target as Element | null
+    const target = event.target as Element
     const isHorizontal = Math.abs(event.deltaX) > Math.abs(event.deltaY)
 
     // Leave horizontal trackpad swipes inside Grand Line dedicated to the Devil Fruit carousel
-    if (isHorizontal && (stages[currentSlot]?.islandId === 'projects' || target?.closest('#projects'))) return
+    if (isHorizontal && (stages[currentSlot].islandId === 'projects' || target.closest('#projects'))) return
 
     const rawDelta = isHorizontal ? event.deltaX : event.deltaY
     if (Math.abs(rawDelta) < 1) return
@@ -313,18 +409,18 @@ export function mountFlythrough(root: Document, events: VoyageEventBus) {
     event.preventDefault()
     view.clearTimeout(dockTimer)
 
-    const active = stages[Math.max(0, currentSlot)]
-    const sign = isHorizontal && active?.direction === 'left' ? -1 : 1
-    const stepDir = Math.sign(rawDelta) * sign
+    const active = stages[currentSlot]
+    const reverse = isHorizontal && active.direction === 'left'
+    const stepDir = Math.sign(reverse ? -rawDelta : rawDelta)
     const absDelta = Math.abs(rawDelta) * (event.deltaMode === 0 ? 1 : 28)
     const now = performance.now()
 
     const idleGap = now - wheelLastEventAt > WHEEL_IDLE_RESET_MS
     const reversed = stepDir !== wheelDirection
-    const freshFlick = wheelLatched && now - wheelLastStepAt >= WHEEL_MIN_REPEAT_MS && absDelta > wheelPrevAbs * 2.2 + 12
+    const freshFlick = wheelLastStepAt !== null && now - wheelLastStepAt >= WHEEL_MIN_REPEAT_MS && absDelta > wheelPrevAbs * 2.2 + 12
 
     if (idleGap || reversed || freshFlick) {
-      wheelLatched = false
+      wheelLastStepAt = null
       wheelDistance = 0
     }
 
@@ -332,50 +428,40 @@ export function mountFlythrough(root: Document, events: VoyageEventBus) {
     wheelLastEventAt = now
     wheelPrevAbs = absDelta
 
-    if (wheelLatched) return
+    if (wheelLastStepAt !== null) return
 
     wheelDistance += absDelta
     if (wheelDistance < WHEEL_TRIGGER_PX) return
 
-    wheelLatched = true
     wheelDistance = 0
     wheelLastStepAt = now
 
-    const baseSlot = Math.max(0, Math.min(count - 1, currentSlot >= 0 ? currentSlot : dockedSlot))
-    const nextSlot = Math.max(0, Math.min(count - 1, baseSlot + stepDir))
-    if (nextSlot !== baseSlot) {
-      scrollToSlot(nextSlot, 'smooth')
-    }
+    const nextSlot = currentSlot + stepDir
+    if (stages[nextSlot]) scrollToSlot(nextSlot)
   }
 
   // Directional keyboard arrows (outside Devil Fruit carousel & form controls)
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.defaultPrevented || doc.documentElement.hasAttribute('data-map-open')) return
-    const target = event.target as Element | null
-    if (target?.closest('[data-cylinder-stage], input, textarea, select')) return
-    const active = stages[Math.max(0, currentSlot)]
-    if (!active) return
+    const target = event.target as Element
+    if (target.closest('[data-cylinder-stage], input, textarea, select')) return
+    const active = stages[currentSlot]
 
-    if (event.key === 'ArrowDown' || event.key === 'PageDown') {
-      if (currentSlot < count - 1) {
-        event.preventDefault(); scrollToSlot(currentSlot + 1)
-      }
-    } else if (event.key === 'ArrowUp' || event.key === 'PageUp') {
-      if (currentSlot > 0) {
-        event.preventDefault(); scrollToSlot(currentSlot - 1)
-      }
-    } else if (event.key === 'ArrowRight') {
-      if (active.direction === 'left' && currentSlot > 0) {
-        event.preventDefault(); scrollToSlot(currentSlot - 1)
-      } else if (currentSlot < count - 1) {
-        event.preventDefault(); scrollToSlot(currentSlot + 1)
-      }
-    } else if (event.key === 'ArrowLeft') {
-      if (active.direction === 'left' && currentSlot < count - 1) {
-        event.preventDefault(); scrollToSlot(currentSlot + 1)
-      } else if (currentSlot > 0) {
-        event.preventDefault(); scrollToSlot(currentSlot - 1)
-      }
+    const right = active.direction === 'left' ? -1 : 1
+    let step = 0
+    switch (event.key) {
+      case 'ArrowDown':
+      case 'PageDown': step = 1; break
+      case 'ArrowUp':
+      case 'PageUp': step = -1; break
+      case 'ArrowRight': step = right; break
+      case 'ArrowLeft': step = -right; break
+      default: return
+    }
+    const next = currentSlot + step
+    if (stages[next]) {
+      event.preventDefault()
+      scrollToSlot(next)
     }
   }
 
@@ -387,8 +473,8 @@ export function mountFlythrough(root: Document, events: VoyageEventBus) {
     view.clearTimeout(dockTimer)
     trackingTouch = false
     if (event.touches.length !== 1 || doc.documentElement.hasAttribute('data-map-open')) return
-    const target = event.target as Element | null
-    if (stages[currentSlot]?.islandId === 'projects' || target?.closest('#projects')) return
+    const target = event.target as Element
+    if (stages[currentSlot].islandId === 'projects' || target.closest('#projects')) return
     touchStartX = event.touches[0].clientX
     touchStartY = event.touches[0].clientY
     trackingTouch = true
@@ -402,40 +488,40 @@ export function mountFlythrough(root: Document, events: VoyageEventBus) {
     const dx = event.changedTouches[0].clientX - touchStartX
     const dy = event.changedTouches[0].clientY - touchStartY
     if (Math.abs(dx) < 52 || Math.abs(dx) < Math.abs(dy) * 1.3) return
-    const active = stages[Math.max(0, currentSlot)]
-    if (!active) return
+    const active = stages[currentSlot]
     // Swiping finger left = scrolling right; swiping finger right = scrolling left
-    const wantsForward = active.direction === 'left' ? dx > 0 : dx < 0
-    if (wantsForward && currentSlot < count - 1) scrollToSlot(currentSlot + 1)
-    else if (!wantsForward && currentSlot > 0) scrollToSlot(currentSlot - 1)
+    const step = active.direction === 'left' ? Math.sign(dx) : -Math.sign(dx)
+    const next = currentSlot + step
+    if (stages[next]) scrollToSlot(next)
   }
 
+  const { signal } = listeners
+  const passive = { passive: true, signal }
   main.addEventListener('focusin', (event) => {
-    const target = event.target as Element | null
-    const stageEl = target?.closest<HTMLElement>('[data-voyage-stage]')
-    if (!stageEl) return
+    const target = event.target as Element
+    const stageEl = target.closest<HTMLElement>('[data-voyage-stage]')
     const match = stages.find(s => s.element === stageEl)
     if (!match || match.slot === currentSlot) return
     scrollToSlot(match.slot, 'instant')
-  }, { signal: listeners.signal })
+  }, { signal })
 
-  view.addEventListener('wheel', onWheel, { passive: false, signal: listeners.signal })
-  doc.addEventListener('keydown', onKeyDown, { signal: listeners.signal })
-  view.addEventListener('touchstart', onTouchStart, { passive: true, signal: listeners.signal })
-  view.addEventListener('touchend', onTouchEnd, { passive: true, signal: listeners.signal })
+  view.addEventListener('wheel', onWheel, { passive: false, signal })
+  doc.addEventListener('keydown', onKeyDown, { signal })
+  view.addEventListener('touchstart', onTouchStart, passive)
+  view.addEventListener('touchend', onTouchEnd, passive)
   view.addEventListener('touchcancel', () => {
     touching = false
     trackingTouch = false
     scheduleDock()
-  }, { passive: true, signal: listeners.signal })
-  view.addEventListener('scroll', onScroll, { passive: true, signal: listeners.signal })
-  view.addEventListener('resize', scheduleApply, { signal: listeners.signal })
+  }, passive)
+  view.addEventListener('scroll', onScroll, passive)
+  view.addEventListener('resize', scheduleApply, { signal })
 
   const controller: VoyageFlythroughController = {
     stages,
     scrollToIsland,
     scrollToSlot,
-    getCurrentSlot: () => Math.max(0, currentSlot),
+    getCurrentSlot: () => currentSlot,
   }
   controllers.set(doc, controller)
 
@@ -446,7 +532,7 @@ export function mountFlythrough(root: Document, events: VoyageEventBus) {
   })
 
   const initialHash = view.location.hash.slice(1)
-  if (initialHash && isIslandId(initialHash)) {
+  if (isIslandId(initialHash)) {
     scrollToIsland(initialHash, 'instant')
   }
   apply()
@@ -470,8 +556,8 @@ export function mountFlythrough(root: Document, events: VoyageEventBus) {
       stage.element.style.removeProperty('--enter-x')
       stage.element.style.removeProperty('--exit-x')
     })
-    runway.before(main)
-    runway.remove()
+    for (const el of injectedStages) el.remove()
+    if (runway.isConnected) runway.replaceWith(main)
   }
 
   const offMotion = events.on('motion:change', ({ reduced }) => { if (reduced) stop() })
