@@ -132,8 +132,7 @@ export function mountPosters(root: Document, events: VoyageEventBus) {
         const cy = smoothY * scaleY
         const baseR = Math.min(w, h) * 0.38
         ctx.beginPath()
-        for (let step = 0; step <= 28; step++) {
-          const angle = (step / 28) * Math.PI * 2
+        for (const [step, angle] of Array.from({ length: 29 }, (_, index) => (index / 28) * Math.PI * 2).entries()) {
           const wobble = 1 + 0.13 * Math.sin(angle * 3 + now) + 0.08 * Math.cos(angle * 5 - now * 1.3)
           const px = cx + Math.cos(angle) * baseR * wobble
           const py = cy + Math.sin(angle) * baseR * wobble
@@ -185,10 +184,10 @@ export function mountPosters(root: Document, events: VoyageEventBus) {
       pointerActive = true
 
       const count = burst ? 6 : 2
-      for (let i = 0; i < count; i++) {
+      drops.push(...Array.from({ length: count }, () => {
         const angle = Math.random() * Math.PI * 2
         const spread = burst ? 1.5 + Math.random() * 2.2 : 0.35 + Math.random() * 0.85
-        drops.push({
+        return {
           x: localX + (Math.random() - 0.5) * 12,
           y: localY + (Math.random() - 0.5) * 12,
           vx: dx * 0.14 + Math.cos(angle) * spread,
@@ -196,8 +195,8 @@ export function mountPosters(root: Document, events: VoyageEventBus) {
           radius: 14,
           maxRadius: burst ? 42 + Math.random() * 26 : 28 + Math.random() * 20,
           lifePermille: 1000,
-        })
-      }
+        }
+      }))
       const maxDrops = isNarrowViewport() ? 18 : 42
       drops.splice(0, drops.length - maxDrops)
       startFluid()
