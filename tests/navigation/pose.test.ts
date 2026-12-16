@@ -183,3 +183,46 @@ it('preserves fallback navigation on missing markup', () => {
   expect(() => mount(ctx)).toThrow('Missing voyage heading: intro-heading')
   expect(document.querySelector('nav')?.hasAttribute('id')).toBe(false)
 })
+
+it('syncs header nav aria-current during native scroll and resumes after voyage:flythrough-stop', () => {
+  const ids = ['intro', 'about', 'experience', 'projects', 'contact'] as const
+  document.body.innerHTML = `<header><nav aria-label="Voyage route"><ul>${
+    ids.map(id => `<li><a href="#${id}">${id}</a></li>`).join('')
+  }</ul></nav></header>${ids.map(id => `<h2 id="${id}-heading">${id}</h2>`).join('')}`
+  const tops = [0, 400, 800, 1200, 1600]
+  ids.forEach((id, i) => {
+    vi.spyOn(document.getElementById(`${id}-heading`)!, 'getBoundingClientRect')
+      .mockImplementation(() => ({ top: tops[i] - window.scrollY } as DOMRect))
+  })
+  vi.stubGlobal('scrollY', 0)
+  vi.stubGlobal('innerHeight', 400)
+  vi.spyOn(document.documentElement, 'scrollHeight', 'get').mockReturnValue(2000)
+
+  const session = mount({ root: document, key: 'nav', events: createVoyageEvents() })
+  const navLink = (id: string) => document.querySelector<HTMLAnchorElement>(`nav a[href="#${id}"]`)!
+
+  expect(navLink('intro').getAttribute('aria-current')).toBe('location')
+  expect(navLink('about').hasAttribute('aria-current')).toBe(false)
+
+  vi.stubGlobal('scrollY', 450)
+  window.dispatchEvent(new Event('scroll'))
+  expect(navLink('about').getAttribute('aria-current')).toBe('location')
+  expect(navLink('intro').hasAttribute('aria-current')).toBe(false)
+
+  document.dispatchEvent(new CustomEvent('voyage:progress', {
+    detail: {
+      depth: 3, slot: 3, totalStages: 5, islandId: 'projects',
+      islandLabel: 'Grand Line · Projects', nextIslandLabel: 'Raftel', nextIslandId: 'contact', direction: 'down', bearing: 90, isLast: false,
+    },
+  }))
+  vi.stubGlobal('scrollY', 1700)
+  window.dispatchEvent(new Event('scroll'))
+  expect(document.querySelector<HTMLElement>('.log-pose')?.dataset.island).toBe('projects')
+
+  document.dispatchEvent(new CustomEvent('voyage:flythrough-stop'))
+  expect(document.querySelector<HTMLElement>('.log-pose')?.dataset.island).toBe('contact')
+  expect(navLink('contact').getAttribute('aria-current')).toBe('location')
+  expect(navLink('about').hasAttribute('aria-current')).toBe(false)
+
+  session?.dispose()
+})

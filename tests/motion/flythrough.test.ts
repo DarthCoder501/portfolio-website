@@ -9,6 +9,7 @@ afterEach(() => {
   document.body.replaceChildren()
   delete document.documentElement.dataset.voyageIsland
   delete document.documentElement.dataset.voyageStep
+  delete document.documentElement.dataset.voyageMobile
 })
 
 it('maps scroll across stages cleanly and clamps ends and non-finite inputs', () => {
@@ -101,4 +102,65 @@ it('keeps static layout when motion is reduced', () => {
   mountFlythrough(document, events)
   expect(document.querySelector('main')?.dataset.voyageFlythrough).toBeUndefined()
   expect(document.querySelector('[data-voyage-runway]')).toBeNull()
+})
+
+it('uses native scrolling on compact mobile viewports and cleanly switches across 768px', () => {
+  const { events } = buildPage(false)
+  vi.stubGlobal('innerWidth', 390)
+
+  const stops: Event[] = []
+  document.addEventListener('voyage:flythrough-stop', e => stops.push(e))
+
+  const dispose = mountFlythrough(document, events)
+  const main = document.querySelector<HTMLElement>('main')!
+
+  expect(document.documentElement.dataset.voyageMobile).toBe('true')
+  expect(document.querySelector('[data-voyage-runway]')).toBeNull()
+  expect(main.dataset.voyageFlythrough).toBeUndefined()
+  expect(getVoyageFlythrough(document)).toBeUndefined()
+  expect(document.querySelectorAll('[inert]')).toHaveLength(0)
+
+  // Resizing above 768px mounts the 3D flythrough cleanly
+  vi.stubGlobal('innerWidth', 1024)
+  window.dispatchEvent(new Event('resize'))
+  expect(document.documentElement.dataset.voyageMobile).toBeUndefined()
+  expect(document.querySelector('[data-voyage-runway]')).not.toBeNull()
+  expect(getVoyageFlythrough(document)).toBeDefined()
+
+  // Resizing back to mobile tears down the runway, clears inert, and notifies Log Pose
+  vi.stubGlobal('innerWidth', 390)
+  window.dispatchEvent(new Event('resize'))
+  expect(stops).toHaveLength(1)
+  expect(document.querySelector('[data-voyage-runway]')).toBeNull()
+  expect(document.querySelectorAll('[inert]')).toHaveLength(0)
+  expect(document.documentElement.dataset.voyageMobile).toBe('true')
+
+  dispose()
+  expect(document.documentElement.dataset.voyageMobile).toBeUndefined()
+
+  // Also works with MediaQueryList event listeners when provided
+  const compactListeners = new Set<() => void>()
+  const removeSpy = vi.fn((_: string, fn: () => void) => compactListeners.delete(fn))
+  let compactMatches = true
+  vi.stubGlobal('innerWidth', 1024)
+  vi.stubGlobal('matchMedia', (query: string) => (
+    query.includes('max-width')
+      ? {
+          get matches() { return compactMatches },
+          addEventListener: (_: string, fn: () => void) => compactListeners.add(fn),
+          removeEventListener: removeSpy,
+        }
+      : { matches: false }
+  ))
+  const disposeMql = mountFlythrough(document, events)
+  expect(document.documentElement.dataset.voyageMobile).toBe('true')
+  expect(document.querySelector('[data-voyage-runway]')).toBeNull()
+
+  compactMatches = false
+  compactListeners.forEach(fn => fn())
+  expect(document.querySelector('[data-voyage-runway]')).not.toBeNull()
+
+  disposeMql()
+  expect(removeSpy).toHaveBeenCalledTimes(1)
+  expect(document.documentElement.dataset.voyageMobile).toBeUndefined()
 })

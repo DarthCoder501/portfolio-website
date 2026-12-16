@@ -42,12 +42,14 @@ export function mount({ key, root, events }: EnhancementContext): EnhancementHan
     const vw = window.innerWidth, vh = window.innerHeight, bounds = readSafeBounds(overlay, vw, vh)
     return { bounds, obstacles: collectVisibleRects(doc, OBSTACLE_SELECTOR, vw, vh, 0, bounds), exclusions: collectVisibleRects(doc, EXCLUSION_SELECTOR, vw, vh, EXCLUSION_MARGIN) }
   }
-  const initial = measure()
-  let engine = createHatPhysics({ x: initial.bounds.left, y: initial.bounds.bottom })
+  let cachedLayout = measure()
+  const refreshLayout = () => { cachedLayout = measure(); return cachedLayout }
+  const isCompactOrTouch = () => window.innerWidth <= 768 || Boolean(globalThis.matchMedia?.('(pointer: coarse)')?.matches)
+  let engine = createHatPhysics({ x: cachedLayout.bounds.left, y: cachedLayout.bounds.bottom })
   const render = (state: HatState) => { button.dataset.hatStatus = status; button.style.transform = `translate3d(${state.x}px, ${state.y}px, 0) rotate(${state.angle}deg)` }
   const clearExclusions = (state: HatState, bounds: Rect, exclusions: readonly Rect[]) =>
     overlapsHat(state.x, state.y, exclusions) ? engine.clampToBounds(bounds, undefined, exclusions) : state
-  const clampSafe = () => { const { bounds, obstacles, exclusions } = measure(); render(clearExclusions(engine.clampToBounds(bounds, obstacles, exclusions), bounds, exclusions)) }
+  const clampSafe = () => { const { bounds, obstacles, exclusions } = refreshLayout(); render(clearExclusions(engine.clampToBounds(bounds, obstacles, exclusions), bounds, exclusions)) }
   const isMapOpen = () => doc.documentElement.hasAttribute('data-map-open')
 
   const effect = runtime.register({
@@ -56,41 +58,47 @@ export function mount({ key, root, events }: EnhancementContext): EnhancementHan
       let lastTs: number | null = null
       const tick = (ts: number) => {
         const dt = lastTs === null ? 16 : ts - lastTs; lastTs = ts
-        const { bounds, obstacles, exclusions } = measure(), next = engine.step(dt, bounds, obstacles, exclusions)
-        if (next.status === 'settled') { status = 'settled'; render(clearExclusions(next, bounds, exclusions)); effect.setVisible(false); return }
+        const { bounds, obstacles, exclusions } = cachedLayout
+        const next = engine.step(dt, bounds, obstacles, exclusions)
+        if (next.status === 'settled') {
+          status = 'settled'
+          const settledLayout = refreshLayout()
+          render(clearExclusions(next, settledLayout.bounds, settledLayout.exclusions))
+          effect.setVisible(false)
+          return
+        }
         render(next); effectCtx.scheduleFrame(tick)
       }
       effectCtx.scheduleFrame(tick)
       return () => { if (!disposed && engine.getState().status === 'flying') settle() }
     },
   })
+  let ambientTimer = 0
+  let sailingTimer = 0
+  let scrollClampTimer = 0
   function settle() {
+    window.clearTimeout(scrollClampTimer)
     const cur = engine.getState()
     if (cur.status === 'flying') { engine = createHatPhysics({ x: cur.x, y: cur.y, angle: cur.angle }); status = 'settled' }
     effect.setVisible(false); clampSafe()
   }
   function launch(impulse?: FlingImpulse) {
     if (engine.getState().status === 'flying' || busReduced || runtime.isReducedMotion() || busHidden || runtime.isPageHidden() || isMapOpen()) return
+    refreshLayout()
     const raw = overlay.dataset.hatSeed, parsed = raw ? Number(raw) : Number.NaN
     anchorScrollY = window.scrollY; status = 'flying'
     render(engine.fling(Number.isFinite(parsed) ? parsed : impulse ?? ++seed)); effect.setVisible(true)
   }
 
-  img.addEventListener('error', () => { img.hidden = true; button.dataset.hatFallback = 'true' }, listeners)
-  button.addEventListener('click', () => launch(), listeners)
-  window.addEventListener('resize', settle, listeners)
-  window.addEventListener('orientationchange', settle, listeners)
-  window.addEventListener('scroll', () => {
-    if (engine.getState().status === 'flying') { if (!doc.documentElement.hasAttribute('data-voyage-step') && Math.abs(window.scrollY - anchorScrollY) >= SCROLL_SETTLE_PX) settle() }
-    else if (overlapsHat(engine.getState().x, engine.getState().y, measure().exclusions)) clampSafe()
-  }, { passive: true, signal: listeners.signal })
-  const mapObserver = new MutationObserver(() => { if (isMapOpen()) settle() })
-  mapObserver.observe(doc.documentElement, { attributes: true, attributeFilter: ['data-map-open'] })
-  const off = [
-    events.on('route:select', settle), events.on('effect:cancel', settle), events.on('island:change', () => { if (!doc.documentElement.hasAttribute('data-voyage-step')) settle() }),
-    events.on('motion:change', ({ reduced }) => { busReduced = reduced; if (reduced) settle() }),
-    events.on('visibility:change', ({ hidden }) => { busHidden = hidden; if (hidden) settle() }),
-  ]
+  const checkScrollExclusion = () => {
+    if (disposed || engine.getState().status === 'flying') return
+    const { bounds, obstacles, exclusions } = refreshLayout()
+    const cur = engine.getState()
+    if (overlapsHat(cur.x, cur.y, exclusions)) {
+      render(clearExclusions(engine.clampToBounds(bounds, obstacles, exclusions), bounds, exclusions))
+    }
+  }
+
   const launchWithWind = () => {
     const { x, y } = engine.getState()
     launch({
@@ -99,16 +107,48 @@ export function mount({ key, root, events }: EnhancementContext): EnhancementHan
       angularVelocity: (Math.random() < 0.5 ? -1 : 1) * (650 + Math.random() * 480),
     })
   }
-  let ambientTimer = 0
-  let sailingTimer = 0
   const scheduleWind = () => {
+    window.clearTimeout(ambientTimer)
+    ambientTimer = 0
+    if (disposed || isCompactOrTouch()) return
     ambientTimer = window.setTimeout(() => {
       launchWithWind()
       scheduleWind()
     }, 3700 + Math.random() * 2800)
   }
+  const onViewportChange = () => {
+    settle()
+    scheduleWind()
+  }
+
+  img.addEventListener('error', () => { img.hidden = true; button.dataset.hatFallback = 'true' }, listeners)
+  button.addEventListener('click', () => launch(), listeners)
+  window.addEventListener('resize', onViewportChange, listeners)
+  window.addEventListener('orientationchange', onViewportChange, listeners)
+  window.addEventListener('scroll', () => {
+    if (engine.getState().status === 'flying') {
+      if (!doc.documentElement.hasAttribute('data-voyage-step') && Math.abs(window.scrollY - anchorScrollY) >= SCROLL_SETTLE_PX) settle()
+    } else if (doc.documentElement.dataset.voyageMobile === 'true' || doc.documentElement.hasAttribute('data-voyage-step')) {
+      window.clearTimeout(scrollClampTimer)
+      scrollClampTimer = window.setTimeout(checkScrollExclusion, 120)
+    } else {
+      checkScrollExclusion()
+    }
+  }, { passive: true, signal: listeners.signal })
+  const mapObserver = new MutationObserver(() => { if (isMapOpen()) settle() })
+  mapObserver.observe(doc.documentElement, { attributes: true, attributeFilter: ['data-map-open'] })
+  const off = [
+    events.on('route:select', settle), events.on('effect:cancel', settle),
+    events.on('island:change', () => {
+      refreshLayout()
+      if (!doc.documentElement.hasAttribute('data-voyage-step')) settle()
+    }),
+    events.on('motion:change', ({ reduced }) => { busReduced = reduced; if (reduced) settle() }),
+    events.on('visibility:change', ({ hidden }) => { busHidden = hidden; if (hidden) settle() }),
+  ]
   let previousSlot: number | null = null
   doc.addEventListener('voyage:progress', () => {
+    refreshLayout()
     const slot = Number(doc.documentElement.dataset.voyageStep)
     const isTravel = previousSlot !== null && previousSlot !== slot
     previousSlot = slot
@@ -122,7 +162,7 @@ export function mount({ key, root, events }: EnhancementContext): EnhancementHan
     cancel: settle,
     dispose() {
       if (disposed) return
-      disposed = true; window.clearTimeout(ambientTimer); window.clearTimeout(sailingTimer); listeners.abort(); mapObserver.disconnect(); off.forEach(u => u()); runtime.dispose(); overlay.remove(); mounted.delete(doc)
+      disposed = true; window.clearTimeout(ambientTimer); window.clearTimeout(sailingTimer); window.clearTimeout(scrollClampTimer); listeners.abort(); mapObserver.disconnect(); off.forEach(u => u()); runtime.dispose(); overlay.remove(); mounted.delete(doc)
     },
   }
 }

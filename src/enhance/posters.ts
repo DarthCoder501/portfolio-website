@@ -18,7 +18,8 @@ interface FluidDrop {
  * pointerdown anywhere across the portrait frame.
  */
 export function mountPosters(root: Document, events: VoyageEventBus) {
-  const preference = matchMedia(getReducedMotionQuery())
+  const preference = globalThis.matchMedia?.(getReducedMotionQuery())
+  const isNarrowViewport = () => window.innerWidth <= 640
   const listeners = new AbortController()
   const options = { signal: listeners.signal }
   const cleanups: Array<() => void> = []
@@ -75,7 +76,7 @@ export function mountPosters(root: Document, events: VoyageEventBus) {
 
     const syncCanvasSize = () => {
       if (!ctx) return
-      const dpr = Math.min(2, window.devicePixelRatio || 1)
+      const dpr = Math.min(isNarrowViewport() ? 1.5 : 2, window.devicePixelRatio || 1)
       const w = Math.max(1, Math.round(portrait.clientWidth * dpr))
       const h = Math.max(1, Math.round(portrait.clientHeight * dpr))
       if (canvas.width !== w || canvas.height !== h) {
@@ -161,7 +162,7 @@ export function mountPosters(root: Document, events: VoyageEventBus) {
     }
 
     const spawnAt = (clientX: number, clientY: number, burst = false) => {
-      if (preference.matches) return
+      if (preference?.matches) return
       const rect = portrait.getBoundingClientRect()
       if (rect.width === 0 || rect.height === 0) return
       const x = Math.min(0.9, Math.max(0.1, (clientX - rect.left) / rect.width))
@@ -196,7 +197,8 @@ export function mountPosters(root: Document, events: VoyageEventBus) {
           life: 1,
         })
       }
-      if (drops.length > 42) drops.splice(0, drops.length - 42)
+      const maxDrops = isNarrowViewport() ? 18 : 42
+      if (drops.length > maxDrops) drops.splice(0, drops.length - maxDrops)
       startFluid()
     }
 

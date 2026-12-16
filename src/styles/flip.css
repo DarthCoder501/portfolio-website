@@ -174,6 +174,16 @@
 }
 
 @media (max-width: 48rem) {
+  .fruit-project-showcase {
+    max-block-size: none;
+    overflow: visible;
+  }
+  .fruit-showcase-close {
+    min-block-size: 2.75rem;
+    min-inline-size: 4.5rem;
+    padding: 0.45rem 0.95rem;
+    font-size: 0.88rem;
+  }
   .fruit-showcase-body [data-project] {
     grid-template-columns: 1fr;
     gap: 0.85rem;

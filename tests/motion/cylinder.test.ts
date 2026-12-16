@@ -106,3 +106,40 @@ test('M05-1− · preference changes settle once, and cold reduced mode skips tr
   cold.handle?.dispose?.()
   vi.unstubAllGlobals()
 })
+
+test('pauses auto-spin and marks stage offscreen via IntersectionObserver', () => {
+  vi.useFakeTimers()
+  try {
+    let callback: IntersectionObserverCallback | undefined
+    const observe = vi.fn()
+    const disconnect = vi.fn()
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(cb: IntersectionObserverCallback) { callback = cb }
+      observe = observe
+      disconnect = disconnect
+    })
+
+    const { handle, list } = fixture()
+    const cylinder = getProjectCylinder(list)!
+    const stage = document.querySelector<HTMLElement>('[data-cylinder-stage]')!
+    expect(observe).toHaveBeenCalledWith(stage)
+    expect(stage.dataset.cylinderOffscreen).toBeUndefined()
+
+    callback?.([{ isIntersecting: false } as IntersectionObserverEntry], {} as IntersectionObserver)
+    expect(stage.dataset.cylinderOffscreen).toBe('true')
+    vi.advanceTimersByTime(4000)
+    expect(cylinder.getSelectedIndex()).toBe(0)
+
+    callback?.([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver)
+    expect(stage.dataset.cylinderOffscreen).toBeUndefined()
+    vi.advanceTimersByTime(3500)
+    expect(cylinder.getSelectedIndex()).toBe(1)
+
+    handle?.dispose?.()
+    expect(disconnect).toHaveBeenCalledTimes(1)
+    expect(stage.dataset.cylinderOffscreen).toBeUndefined()
+  } finally {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  }
+})

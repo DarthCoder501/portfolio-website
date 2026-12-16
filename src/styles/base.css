@@ -186,17 +186,46 @@ a:hover {
   outline-offset: 2px;
 }
 
-@media (max-width: 44rem) {
+@media (max-width: 48rem) {
   header {
     inset-block-start: 0.45rem;
+    padding-inline: 0.5rem;
   }
   header nav[aria-label='Voyage route'] {
-    padding: 0.2rem 0.3rem;
+    max-inline-size: calc(100vw - 1rem);
+    overflow: hidden;
+    padding: 0.22rem 0.35rem;
+  }
+  header nav ul {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    gap: 0.28rem;
+    padding: 0.06rem 0.16rem 0.14rem 0.06rem;
+  }
+  header nav ul::-webkit-scrollbar {
+    display: none;
   }
   header nav a {
-    font-size: 0.76rem;
-    padding: 0.2rem 0.48rem;
-    min-block-size: 1.9rem;
+    flex: 0 0 auto;
+    white-space: nowrap;
+    font-size: 0.78rem;
+    padding: 0.22rem 0.55rem;
+    min-block-size: 2.2rem;
+  }
+  .voyage-actions {
+    gap: 0.55rem;
+  }
+  .voyage-btn,
+  .voyage-actions a {
+    min-block-size: 2.75rem;
+    max-inline-size: 100%;
+    padding: 0.45rem 0.85rem;
+    font-size: 0.88rem;
+    text-align: center;
+    overflow-wrap: anywhere;
   }
 }
 

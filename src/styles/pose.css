@@ -4,10 +4,10 @@ html:has(.log-pose) {
 }
 
 body:has(.log-pose) {
-  --pose-clearance: calc(6rem + var(--pose-bottom-inset));
+  --pose-clearance: calc(6.5rem + var(--pose-bottom-inset));
 }
 
-main:not([data-voyage-flythrough]):has(~ .log-pose) {
+body:has(.log-pose) main:not([data-voyage-flythrough]) {
   padding-block-end: var(--pose-clearance);
 }
 
@@ -123,17 +123,27 @@ main:not([data-voyage-flythrough]):has(~ .log-pose) {
 }
 
 @media (max-width: 36rem) {
+  body:has(.log-pose) {
+    --pose-clearance: calc(6.5rem + var(--pose-bottom-inset));
+  }
   .log-pose {
-    inset-inline-end: 0.65rem;
-    inset-block-end: calc(0.65rem + var(--pose-bottom-inset));
+    inset-inline-end: calc(0.6rem + env(safe-area-inset-right, 0px));
+    inset-block-end: calc(0.6rem + var(--pose-bottom-inset));
+    gap: 0.4rem;
   }
   .log-pose-charm {
-    inline-size: 3.8rem;
-    block-size: 3.8rem;
+    inline-size: 3.1rem;
+    block-size: 3.1rem;
   }
   .log-pose-tag {
-    max-inline-size: 10.5rem;
-    padding: 0.28rem 0.52rem;
+    max-inline-size: 9.5rem;
+    padding: 0.25rem 0.48rem;
+  }
+  .log-pose-stage {
+    font-size: 0.68rem;
+  }
+  .log-pose-cue {
+    font-size: 0.76rem;
   }
 }
 

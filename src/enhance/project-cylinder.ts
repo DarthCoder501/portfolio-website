@@ -53,6 +53,7 @@ export function mount(ctx: EnhancementContext): EnhancementHandle | undefined {
   let pending: (() => void) | undefined
   let hovering = false
   let externalPause = false
+  let offscreen = false
   let autoTimer: number | undefined
 
   const render = () => {
@@ -153,7 +154,7 @@ export function mount(ctx: EnhancementContext): EnhancementHandle | undefined {
 
   const syncAutoSpin = () => {
     stopAutoSpin()
-    if (!win || reduced || hovering || externalPause || listeners.signal.aborted) return
+    if (!win || reduced || hovering || externalPause || offscreen || listeners.signal.aborted) return
     autoTimer = win.setInterval(() => {
       if (previewOffset !== null || doc.hidden || doc.documentElement.hasAttribute('data-map-open') || stage.querySelector(':focus-visible')) return
       stepBy(1, 'api')
@@ -204,6 +205,26 @@ export function mount(ctx: EnhancementContext): EnhancementHandle | undefined {
   panels.forEach((panel, i) => panel.style.setProperty('--panel-angle', `${i * PANEL_ANGLE}deg`))
   list.dataset.cylinder = ''
   render()
+
+  let visibilityObserver: IntersectionObserver | undefined
+  if (typeof IntersectionObserver !== 'undefined') {
+    visibilityObserver = new IntersectionObserver((entries) => {
+      const entry = entries[entries.length - 1]
+      if (!entry) return
+      const nextOffscreen = !entry.isIntersecting
+      if (nextOffscreen === offscreen) return
+      offscreen = nextOffscreen
+      if (offscreen) {
+        stage.dataset.cylinderOffscreen = 'true'
+        stopAutoSpin()
+      } else {
+        delete stage.dataset.cylinderOffscreen
+        syncAutoSpin()
+      }
+    }, { threshold: 0.01 })
+    visibilityObserver.observe(gestureArea)
+  }
+
   syncAutoSpin()
 
   controllers.set(list, {
@@ -221,6 +242,8 @@ export function mount(ctx: EnhancementContext): EnhancementHandle | undefined {
     cancel,
     dispose() {
       if (!controllers.delete(list)) return
+      visibilityObserver?.disconnect()
+      delete stage.dataset.cylinderOffscreen
       stopAutoSpin()
       cancel()
       listeners.abort()
