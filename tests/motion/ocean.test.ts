@@ -111,10 +111,39 @@ it('M03-2+ · maintains zero-allocation constant sea-mist pool with framing dist
 })
 
 function stubCanvas2d() {
-  const ctx = { clearRect: vi.fn(), beginPath: vi.fn(), arc: vi.fn(), fill: vi.fn(), fillStyle: '', globalAlpha: 1 }
+  const ctx = { clearRect: vi.fn(), beginPath: vi.fn(), arc: vi.fn(), fill: vi.fn(), fillRect: vi.fn(), fillStyle: '', globalAlpha: 1 }
   const getContext = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ctx as unknown as CanvasRenderingContext2D)
   return { ctx, getContext }
 }
+
+it('scatters grains from a nearby wisp while touch input leaves ambient spray alone', () => {
+  const { ctx } = stubCanvas2d()
+  vi.stubGlobal('matchMedia', () => ({ matches: false }))
+  vi.stubGlobal('requestAnimationFrame', () => 1)
+  vi.stubGlobal('cancelAnimationFrame', () => {})
+  vi.stubGlobal('innerWidth', 1366)
+  vi.stubGlobal('innerHeight', 768)
+  vi.stubGlobal('devicePixelRatio', 1)
+
+  const frame = createSeaMistPool().step(0, 1366, 768)
+  const wisp = frame.particles.find(p => p.kind === 'wisp' && p.zone === 'bottom' && p.life > 0.22 && p.life < 0.6)!
+  const dispose = mountBoundaries(document, createVoyageEvents())
+  const ambient = ctx.fillRect.mock.calls.slice()
+  expect(ambient.length).toBeGreaterThan(0)
+
+  const redrawNearWisp = (pointerType: 'mouse' | 'touch') => {
+    ctx.fillRect.mockClear()
+    window.dispatchEvent(new PointerEvent('pointermove', { pointerType, clientX: wisp.x, clientY: wisp.y }))
+    window.dispatchEvent(new Event('resize'))
+    return ctx.fillRect.mock.calls.slice()
+  }
+
+  expect(redrawNearWisp('touch')).toEqual(ambient)
+  const brushed = redrawNearWisp('mouse')
+  expect(brushed.length).toBeGreaterThan(ambient.length)
+  expect(brushed).toContainEqual(ambient.find(([, y]) => y < wisp.y - 140))
+  dispose()
+})
 
 it('M03-1+ · mounts East Blue parallax behind text and settles on interruptions', () => {
   const events = createVoyageEvents()

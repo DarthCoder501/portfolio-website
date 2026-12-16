@@ -5,6 +5,7 @@ import {
   classifyBoundary,
   createSeaMistPool,
   MIST_PALETTE,
+  MOBILE_SEA_MIST_PARTICLES,
   seaMistBudget,
   type MistColor,
   type SprayDirection,
@@ -12,6 +13,13 @@ import {
 import '../styles/ocean.css'
 
 const MIST_SPRITE_SIZE = 96
+const BRUSH_FADE_MS = 360
+const GRAINS = Array.from({ length: 40 }, (_, index) => ({
+  release: ((index * 13) % 41) / 41,
+  spread: ((index * 17) % 41) / 41,
+  lift: ((index * 19) % 41) / 41,
+  size: 1.15 + ((index * 7) % 11) / 7,
+}))
 const MIST_RGB: Record<MistColor, string> = {
   '#faf1da': '250, 241, 218',
   '#d8eff3': '216, 239, 243',
@@ -79,6 +87,9 @@ export function mountBoundaries(root: Document, events: VoyageEventBus) {
   let lastTimestamp: number | null = null
   let currentDpr = 1
   let disposed = false
+  let brushX = 0
+  let brushY = 0
+  let brushRemaining = 0
 
   const syncBudget = () => {
     const budget = seaMistBudget(window.innerWidth, window.innerHeight, window.devicePixelRatio || 1)
@@ -91,6 +102,8 @@ export function mountBoundaries(root: Document, events: VoyageEventBus) {
   const renderFrame = (dtMs: number) => {
     const frame = pool.step(dtMs, canvas.width, canvas.height)
     drawCtx.clearRect(0, 0, canvas.width, canvas.height)
+    brushRemaining = Math.max(0, brushRemaining - dtMs)
+    const grainCount = frame.count === MOBILE_SEA_MIST_PARTICLES ? 16 : GRAINS.length
 
     for (let i = 0; i < frame.count; i += 1) {
       const p = frame.particles[i]
@@ -99,55 +112,42 @@ export function mountBoundaries(root: Document, events: VoyageEventBus) {
       if (p.kind === 'wisp') {
         const rx = p.radius * p.stretchX * currentDpr
         const ry = p.radius * p.stretchY * currentDpr
-        const mainAlpha = p.alpha * (1 - p.disintegration * 0.35)
+        const brush = brushRemaining > 0
+          ? Math.max(0, 1 - Math.hypot((p.x - brushX) / (rx * 0.75), (p.y - brushY) / (ry + 24 * currentDpr)))
+            * (brushRemaining / BRUSH_FADE_MS)
+          : 0
+        const breakup = Math.max(p.disintegration, brush * 0.86)
+        // Side wisps shed out toward open water. Foreground wisps trail with the wind.
+        const tail = p.zone === 'bottom'
+          ? Math.sign(p.vx) * -1
+          : p.x < canvas.width / 2 ? -1 : 1
+        const coreRadius = rx * (1 - breakup * 0.37)
+        const coreX = p.x - tail * rx * breakup * 0.20
 
+        drawCtx.globalAlpha = p.alpha * (1 - breakup * 0.22)
         if (sprites) {
-          const sprite = sprites[p.color]
-          drawCtx.globalAlpha = mainAlpha
-          drawCtx.drawImage(sprite, p.x - rx, p.y - ry, rx * 2, ry * 2)
-
-          if (p.disintegration > 0.06) {
-            const dirSign = p.vx >= 0 ? -1 : 1
-            const sep = p.disintegration * rx * 0.72
-            const fragRx = rx * (0.44 - 0.12 * p.disintegration)
-            const fragRy = ry * (0.50 - 0.14 * p.disintegration)
-            drawCtx.globalAlpha = p.alpha * p.disintegration * 0.74
-            drawCtx.drawImage(
-              sprite,
-              p.x + dirSign * sep - fragRx,
-              p.y - p.disintegration * ry * 0.48 - fragRy,
-              fragRx * 2,
-              fragRy * 2,
-            )
-
-            const fragRx2 = rx * 0.30
-            const fragRy2 = ry * 0.34
-            drawCtx.globalAlpha = p.alpha * p.disintegration * 0.56
-            drawCtx.drawImage(
-              sprite,
-              p.x - dirSign * sep * 0.48 - fragRx2,
-              p.y - p.disintegration * ry * 0.78 - fragRy2,
-              fragRx2 * 2,
-              fragRy2 * 2,
-            )
-
-            const fragRx3 = rx * 0.22
-            const fragRy3 = ry * 0.24
-            drawCtx.globalAlpha = p.alpha * p.disintegration * 0.44
-            drawCtx.drawImage(
-              sprite,
-              p.x + dirSign * sep * 1.15 - fragRx3,
-              p.y + p.disintegration * ry * 0.22 - fragRy3,
-              fragRx3 * 2,
-              fragRy3 * 2,
-            )
-          }
+          drawCtx.drawImage(sprites[p.color], coreX - coreRadius, p.y - ry, coreRadius * 2, ry * 2)
         } else {
           drawCtx.fillStyle = p.color
-          drawCtx.globalAlpha = mainAlpha
           drawCtx.beginPath()
-          drawCtx.arc(p.x, p.y, Math.max(1, p.radius * currentDpr), 0, Math.PI * 2)
+          drawCtx.arc(coreX, p.y, Math.max(1, p.radius * currentDpr * (1 - breakup * 0.37)), 0, Math.PI * 2)
           drawCtx.fill()
+        }
+
+        // Stagger release across the same edge so the grains thin out as they drift away.
+        drawCtx.fillStyle = p.color
+        const phase = Math.floor(p.phase * GRAINS.length / (Math.PI * 2))
+        for (let j = 0; j < grainCount; j += 1) {
+          const grain = GRAINS[(j + phase) % GRAINS.length]
+          const drift = breakup * 1.4 - grain.release * 0.68
+          if (drift <= 0 || drift >= 1) continue
+
+          const x = p.x + tail * rx * (0.27 + grain.spread * 0.24 + drift * (0.20 + grain.spread * 0.64))
+          const y = p.y + ry * ((grain.lift - 0.5) * (0.9 + drift * 1.3) - drift * 0.56)
+          const size = grain.size * (1 - drift * 0.55) * currentDpr
+          const grainAlpha = (0.85 + grain.lift * 0.65) * p.alpha
+          drawCtx.globalAlpha = Math.min(0.58, grainAlpha) * Math.min(1, drift * 7) * (1 - drift)
+          drawCtx.fillRect(x, y, size * (1 + grain.spread * 0.66), size)
         }
       } else {
         const r = p.radius * currentDpr
@@ -194,6 +194,7 @@ export function mountBoundaries(root: Document, events: VoyageEventBus) {
       rafId = null
     }
     lastTimestamp = null
+    brushRemaining = 0
     activeDirection = 0
     pool.calmGust()
     drawCtx.clearRect(0, 0, canvas.width, canvas.height)
@@ -252,6 +253,15 @@ export function mountBoundaries(root: Document, events: VoyageEventBus) {
     renderFrame(0)
   }
 
+  const onPointerMove = (event: PointerEvent) => {
+    if (event.pointerType !== 'mouse' || canvas.hidden || root.documentElement.hasAttribute('data-map-open')) return
+    if (event.target instanceof Element && event.target.closest('header, .log-pose, [data-voyage-stage], a, button')) return
+    brushX = event.clientX * currentDpr
+    brushY = event.clientY * currentDpr
+    brushRemaining = BRUSH_FADE_MS
+  }
+
+  window.addEventListener('pointermove', onPointerMove, { passive: true, signal: listeners.signal })
   window.addEventListener('resize', onResize, { signal: listeners.signal })
   const release = [
     events.on('island:change', ({ islandId }) => {
