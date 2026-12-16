@@ -3,7 +3,7 @@ section#about { position: relative; isolation: isolate; }
 .ocean-layer { position: absolute; inset: -1.5rem 0; pointer-events: none; }
 .ocean-layer--far { background: radial-gradient(ellipse 90% 45% at 50% 100%, color-mix(in srgb, var(--chart-ink) 7%, transparent), transparent 70%); transform: translate3d(0, var(--ocean-shift, 0px), 0); }
 .ocean-layer--near { background: radial-gradient(ellipse 75% 35% at 50% 0%, color-mix(in srgb, var(--chart-navigation) 14%, transparent), transparent 72%); transform: translate3d(0, calc(var(--ocean-shift, 0px) * 0.55), 0); }
-.ocean-spray { position: fixed; inset: 0; inline-size: 100%; block-size: 100%; pointer-events: none; z-index: 1; }
+.ocean-spray { position: fixed; inset: 0; inline-size: 100%; block-size: 100%; pointer-events: none; z-index: 5; }
 .ocean-spray[hidden], :root[data-motion='reduced'] .ocean-spray, :root[data-map-open='true'] .ocean-spray { display: none; }
 :root[data-motion='reduced'] .ocean-layer { transform: none; }
 @media (prefers-reduced-motion: reduce) { .ocean-layer { transform: none; } .ocean-spray { display: none; } }
