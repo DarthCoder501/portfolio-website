@@ -1,6 +1,15 @@
 import type { VoyageEventBus } from './registry'
+import {
+  createInkHintTracker,
+  INK_HINT_STORAGE_KEY,
+  type InkHintPhase,
+  type InkHintSampleSource,
+  type InkHintSnapshot,
+} from '../motion/ink'
 import { getReducedMotionQuery } from '../motion/preferences'
 import '../styles/ink.css'
+
+const SVG_NS = 'http://www.w3.org/2000/svg'
 
 interface FluidDrop {
   x: number
@@ -10,6 +19,97 @@ interface FluidDrop {
   radius: number
   maxRadius: number
   life: number
+}
+
+function readHintDismissed(): boolean {
+  try {
+    return globalThis.sessionStorage?.getItem(INK_HINT_STORAGE_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+function persistHintDismissed(): void {
+  try {
+    globalThis.sessionStorage?.setItem(INK_HINT_STORAGE_KEY, '1')
+  } catch {
+    /* ignore unavailable sessionStorage */
+  }
+}
+
+function createSvgElement<K extends keyof SVGElementTagNameMap>(
+  doc: Document,
+  tag: K,
+  attrs: Record<string, string>,
+): SVGElementTagNameMap[K] {
+  const el = doc.createElementNS(SVG_NS, tag)
+  for (const [key, value] of Object.entries(attrs)) {
+    el.setAttribute(key, value)
+  }
+  return el
+}
+
+function createInkHintElement(doc: Document, dismissed: boolean): HTMLDivElement {
+  const hint = doc.createElement('div')
+  hint.className = 'poster-ink-hint'
+  hint.dataset.posterInkHint = dismissed ? 'dismissed' : 'visible'
+  hint.setAttribute('aria-hidden', 'true')
+
+  const badge = doc.createElement('span')
+  badge.className = 'poster-ink-hint-badge'
+
+  const icon = createSvgElement(doc, 'svg', {
+    class: 'poster-ink-hint-icon',
+    viewBox: '0 0 24 24',
+    width: '14',
+    height: '14',
+    fill: 'none',
+    focusable: 'false',
+    'aria-hidden': 'true',
+  })
+  icon.append(
+    createSvgElement(doc, 'path', {
+      d: 'M12 3.2 C12 3.2 7.2 9.1 7.2 13.1 A4.8 4.8 0 0 0 16.8 13.1 C16.8 9.1 12 3.2 12 3.2 Z',
+      fill: '#251e1a',
+      stroke: '#251e1a',
+      'stroke-width': '1.6',
+      'stroke-linejoin': 'round',
+    }),
+    createSvgElement(doc, 'path', {
+      d: 'M10.4 13.4 C10.4 12.1 11.4 11.2 12.6 11.4 C13.7 11.6 14.1 12.8 13.4 13.8 C12.8 14.6 11.5 14.7 10.8 14',
+      stroke: '#faf1da',
+      'stroke-width': '1.4',
+      'stroke-linecap': 'round',
+    }),
+    createSvgElement(doc, 'path', {
+      d: 'M5.2 18.6 C7.4 20.5 16.6 20.5 18.8 18.6',
+      stroke: '#251e1a',
+      'stroke-width': '1.7',
+      'stroke-linecap': 'round',
+    }),
+    createSvgElement(doc, 'circle', {
+      cx: '18.2',
+      cy: '7.2',
+      r: '1.4',
+      fill: '#251e1a',
+    }),
+  )
+  badge.append(icon)
+
+  const copy = doc.createElement('span')
+  copy.className = 'poster-ink-hint-copy'
+
+  const fine = doc.createElement('span')
+  fine.className = 'poster-ink-hint-fine'
+  fine.textContent = 'Swirl to ink'
+
+  const coarse = doc.createElement('span')
+  coarse.className = 'poster-ink-hint-coarse'
+  coarse.textContent = 'Touch & drag to ink'
+
+  copy.append(fine, coarse)
+  hint.append(badge, copy)
+  return hint
 }
 
 /**
@@ -23,10 +123,39 @@ export function mountPosters(root: Document, events: VoyageEventBus) {
   const options = { signal: listeners.signal }
   const cleanups: Array<() => void> = []
   const resetReveals: Array<() => void> = []
-  const reveals = new Map<Element, (x: number, y: number) => void>()
+  const reveals = new Map<Element, (x: number, y: number, source?: InkHintSampleSource) => void>()
+  const hintEntries: Array<{ readonly id: string; readonly el: HTMLElement }> = []
+  let persistedDismissed = readHintDismissed()
+  const hintTracker = createInkHintTracker({ initialDismissed: persistedDismissed })
   let hover: PointerEvent | null = null
   let hoveredSheet: Element | null = null
   let scrollFrame = 0
+
+  const isReducedMotion = () =>
+    preference.matches || root.documentElement?.dataset.motion === 'reduced'
+
+  const syncHintUi = (snapshot: InkHintSnapshot) => {
+    if (snapshot.dismissed) {
+      if (!persistedDismissed) {
+        persistedDismissed = true
+        persistHintDismissed()
+      }
+      for (const { el } of hintEntries) {
+        el.dataset.posterInkHint = 'dismissed'
+        delete el.dataset.posterInkHintActive
+      }
+      return
+    }
+
+    for (const { id, el } of hintEntries) {
+      el.dataset.posterInkHint = 'visible'
+      if (snapshot.active && snapshot.activePosterId === id) {
+        el.dataset.posterInkHintActive = ''
+      } else {
+        delete el.dataset.posterInkHintActive
+      }
+    }
+  }
 
   const portraits = [...root.querySelectorAll<HTMLElement>('[data-poster-portrait]')]
 
@@ -35,6 +164,8 @@ export function mountPosters(root: Document, events: VoyageEventBus) {
     const color = portrait.querySelector<HTMLImageElement>('img[data-poster-reveal]')
     const sheet = portrait.closest<HTMLElement>('.wanted-sheet') ?? portrait
     if (!sketch || !color) continue
+
+    const posterId = portrait.dataset.posterPortrait || String(hintEntries.length)
 
     // Pre-decode so the color portrait paints on the very first hover frame
     void color.decode?.().catch(() => {})
@@ -52,6 +183,10 @@ export function mountPosters(root: Document, events: VoyageEventBus) {
       portrait.dataset.ink = 'sketch'
     }
 
+    const hint = createInkHintElement(root, hintTracker.isDismissed())
+    portrait.append(hint)
+    hintEntries.push({ id: posterId, el: hint })
+
     const drops: FluidDrop[] = []
     let pointerActive = false
     let cursorX = 0
@@ -59,6 +194,41 @@ export function mountPosters(root: Document, events: VoyageEventBus) {
     let smoothX = 0
     let smoothY = 0
     let rafId: number | null = null
+
+    const isInsidePortrait = (clientX: number, clientY: number): boolean => {
+      const rect = portrait.getBoundingClientRect()
+      return (
+        rect.width > 0 &&
+        rect.height > 0 &&
+        clientX >= rect.left &&
+        clientX <= rect.right &&
+        clientY >= rect.top &&
+        clientY <= rect.bottom
+      )
+    }
+
+    const recordHintPointer = (
+      phase: InkHintPhase,
+      event: { readonly pointerType?: string; readonly clientX?: number; readonly clientY?: number },
+      source: InkHintSampleSource = 'pointer',
+    ) => {
+      if (isReducedMotion()) return
+      const x = typeof event.clientX === 'number' ? event.clientX : 0
+      const y = typeof event.clientY === 'number' ? event.clientY : 0
+      const insidePortrait =
+        phase === 'leave' || phase === 'cancel' ? false : isInsidePortrait(x, y)
+      const snapshot = hintTracker.record({
+        phase,
+        pointerType: event.pointerType || 'mouse',
+        x,
+        y,
+        timeMs: performance.now(),
+        insidePortrait,
+        source,
+        posterId,
+      })
+      syncHintUi(snapshot)
+    }
 
     const clear = () => {
       pointerActive = false
@@ -201,15 +371,23 @@ export function mountPosters(root: Document, events: VoyageEventBus) {
     }
 
     color.addEventListener('load', () => { if (pointerActive) startFluid() }, options)
-    reveals.set(sheet, (x, y) => spawnAt(x, y, true))
+    reveals.set(sheet, (x, y, source = 'scroll') => {
+      spawnAt(x, y, true)
+      recordHintPointer('enter', { pointerType: 'mouse', clientX: x, clientY: y }, source)
+    })
     sheet.addEventListener('pointerenter', (event: PointerEvent) => {
-      if (event.pointerType !== 'touch') spawnAt(event.clientX, event.clientY, true)
+      if (event.pointerType !== 'touch') {
+        spawnAt(event.clientX, event.clientY, true)
+        recordHintPointer('enter', event)
+      }
     }, options)
     sheet.addEventListener('pointermove', (event: PointerEvent) => {
       spawnAt(event.clientX, event.clientY)
+      recordHintPointer('move', event)
     }, options)
     sheet.addEventListener('pointerdown', (event: PointerEvent) => {
       spawnAt(event.clientX, event.clientY, true)
+      recordHintPointer('down', event)
     }, options)
 
     const leave = () => {
@@ -217,13 +395,25 @@ export function mountPosters(root: Document, events: VoyageEventBus) {
       delete portrait.dataset.inkPointer
       startFluid()
     }
-    sheet.addEventListener('pointerleave', leave, options)
-    sheet.addEventListener('pointercancel', leave, options)
+    sheet.addEventListener('pointerleave', (event: Event) => {
+      recordHintPointer('leave', event as PointerEvent)
+      leave()
+    }, options)
+    sheet.addEventListener('pointercancel', (event: Event) => {
+      recordHintPointer('cancel', event as PointerEvent)
+      leave()
+    }, options)
     sheet.addEventListener('pointerup', (event: PointerEvent) => {
+      recordHintPointer('up', event)
       if (event.pointerType === 'touch') leave()
     }, options)
     root.addEventListener('voyage:progress', () => {
-      if (sheet.closest('[inert]')) clear()
+      if (sheet.closest('[inert]')) {
+        clear()
+        if (hintTracker.getSnapshot().activePosterId === posterId) {
+          syncHintUi(hintTracker.resetAttempt())
+        }
+      }
     }, options)
 
     resetReveals.push(clear)
@@ -231,6 +421,7 @@ export function mountPosters(root: Document, events: VoyageEventBus) {
       clear()
       delete portrait.dataset.ink
       canvas.remove()
+      hint.remove()
     })
   }
 
@@ -250,13 +441,17 @@ export function mountPosters(root: Document, events: VoyageEventBus) {
       if (!hover) return
       const { clientX, clientY } = hover
       const sheet = root.elementFromPoint(clientX, clientY)?.closest('.wanted-sheet') ?? null
-      if (sheet && sheet !== hoveredSheet) reveals.get(sheet)?.(clientX, clientY)
+      if (sheet && sheet !== hoveredSheet) {
+        syncHintUi(hintTracker.resetAttempt())
+        reveals.get(sheet)?.(clientX, clientY, 'scroll')
+      }
       hoveredSheet = sheet
     })
   }, { ...options, capture: true, passive: true })
 
   const settle = () => {
     hoveredSheet = null
+    syncHintUi(hintTracker.resetAttempt())
     for (const clear of resetReveals) clear()
   }
 
@@ -273,6 +468,7 @@ export function mountPosters(root: Document, events: VoyageEventBus) {
     for (const off of release) off()
     for (const fn of cleanups) fn()
     cleanups.length = 0
+    hintEntries.length = 0
   }
 
   return dispose
