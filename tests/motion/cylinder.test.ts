@@ -118,7 +118,10 @@ test('pauses auto-spin and marks stage offscreen via IntersectionObserver', () =
     const observe = vi.fn()
     const disconnect = vi.fn()
     vi.stubGlobal('IntersectionObserver', class {
-      constructor(cb: IntersectionObserverCallback) { callback = cb }
+      constructor(cb: IntersectionObserverCallback, options: IntersectionObserverInit) {
+        expect(options.threshold).toBe(0.01)
+        callback = cb
+      }
       observe = observe
       disconnect = disconnect
     })
@@ -131,6 +134,7 @@ test('pauses auto-spin and marks stage offscreen via IntersectionObserver', () =
 
     callback?.([{ isIntersecting: false } as IntersectionObserverEntry], {} as IntersectionObserver)
     expect(stage.dataset.cylinderOffscreen).toBe('true')
+    expect(vi.getTimerCount()).toBe(0)
     cylinder.pauseAutoSpin(false)
     callback?.([], {} as IntersectionObserver)
     vi.advanceTimersByTime(4000)
@@ -239,8 +243,10 @@ test('navigation cancels only on departure or hiding, and reduced motion skips a
   await settle()
   expect(done).toHaveBeenCalledOnce()
   events.emit('motion:change', { reduced: true })
-  list.addEventListener('cylinder:selection-change', () => expect(list.dataset.cylinderMoving).toBeUndefined())
+  const moving: (string | undefined)[] = []
+  list.addEventListener('cylinder:selection-change', () => moving.push(list.dataset.cylinderMoving))
   c.rotateTo(2)
+  expect(moving).toEqual([undefined])
   handle?.dispose?.()
   vi.unstubAllGlobals()
 })
@@ -256,8 +262,11 @@ test('orbit respects hover, touch, preview, focus, map, visibility and manual ti
     expect(c.getSelectedIndex()).toBe(index)
   }
   try {
+    const change = vi.fn()
+    list.addEventListener('cylinder:selection-change', change)
     pointer('pointerenter', 'touch')
     tick(1)
+    expect(change.mock.calls[0][0].detail.trigger).toBe('api')
     pointer('pointerenter', 'mouse')
     tick(1)
     pointer('pointerleave', 'touch')
@@ -310,7 +319,15 @@ test('project section handles hover and missing triggers without losing selectio
     vi.advanceTimersByTime(3400)
     expect(c.getSelectedIndex()).toBe(0)
     list.querySelector('a')!.focus()
-    for (const key of ['ArrowRight', 'ArrowLeft']) list.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+    const errors: unknown[] = []
+    const report = (event: ErrorEvent) => { errors.push(event.error); event.preventDefault() }
+    window.addEventListener('error', report)
+    try {
+      for (const key of ['ArrowRight', 'ArrowLeft']) list.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+    } finally {
+      window.removeEventListener('error', report)
+    }
+    expect(errors).toEqual([])
     expect(c.getSelectedIndex()).toBe(0)
     const done = vi.fn()
     c.rotateTo(1, { onSettled: done })
@@ -347,4 +364,16 @@ test('the orbit keeps its cadence for API steps and stops listening after dispos
   } finally {
     vi.restoreAllMocks(); vi.useRealTimers(); vi.unstubAllGlobals()
   }
+})
+
+test('a detached document supports manual rotation without a window timer', () => {
+  const { list, handle } = fixture()
+  handle?.dispose?.()
+  const root = document.implementation.createHTMLDocument()
+  root.body.append(list)
+  const detached = mount({ key: 'project-cylinder', root, events })
+  getProjectCylinder(list)!.stepBy(1)
+  expect(getProjectCylinder(list)!.getSelectedIndex()).toBe(1)
+  detached?.dispose?.()
+  vi.unstubAllGlobals()
 })

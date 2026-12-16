@@ -247,3 +247,21 @@ test.each(['voyageMobile', 'voyageStep'])('scroll layout is deferred for %s and 
   handle.dispose?.()
   expect(vi.getTimerCount()).toBe(0)
 })
+
+test.each([undefined, () => null])('desktop wind tolerates unavailable media queries (%s)', matchMedia => {
+  vi.useFakeTimers()
+  const { events } = setup()
+  vi.stubGlobal('innerWidth', 1024)
+  vi.stubGlobal('matchMedia', matchMedia)
+  handles.push(mount({ key: 'hat', root: document, events })!)
+  vi.advanceTimersByTime(6500)
+  expect(document.querySelector<HTMLElement>('[data-hat-button]')!.dataset.hatStatus).toBe('flying')
+})
+
+test('launch measures obstacles added since mount', () => {
+  const { button } = windFixture(600)
+  const obstacle = document.body.appendChild(document.createElement('button'))
+  const measure = vi.spyOn(obstacle, 'getBoundingClientRect')
+  button.click()
+  expect(measure).toHaveBeenCalledOnce()
+})
