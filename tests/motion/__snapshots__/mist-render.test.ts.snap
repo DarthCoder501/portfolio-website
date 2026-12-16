@@ -1,0 +1,105 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`paints layered sprites and disperses grains near an off-center mouse stroke 1`] = `
+{
+  "circles": [
+    66,
+    13.70845,
+    71314.83705,
+    42560.35099,
+    294.73927,
+    0,
+    414.69023,
+  ],
+  "grains": [
+    319,
+    59.99165,
+    209194.02473,
+    175039.50604,
+    1215.55342,
+    915.56817,
+  ],
+  "wisps": [
+    27,
+    8.92866,
+    17388.24122,
+    13837.74379,
+    13773.86073,
+    4005.89541,
+  ],
+}
+`;
+
+exports[`paints layered sprites and disperses grains near an off-center mouse stroke 2`] = `
+{
+  "circles": [
+    63,
+    13.24583,
+    67086.06003,
+    40639.65994,
+    277.51286,
+    0,
+    395.84067,
+  ],
+  "grains": [
+    406,
+    74.31414,
+    284092.2898,
+    262525.79861,
+    1514.40021,
+    1140.18386,
+  ],
+  "wisps": [
+    27,
+    8.85916,
+    17554.71826,
+    13807.65937,
+    13635.84867,
+    4026.91558,
+  ],
+}
+`;
+
+exports[`renders mobile circles and gust trails without sprite support 1`] = `
+{
+  "circles": [
+    40,
+    9.78454,
+    12413.38289,
+    19380.78648,
+    1103.34821,
+    0,
+    251.32741,
+  ],
+  "grains": [
+    63,
+    10.68824,
+    18239.32019,
+    22058.82281,
+    185.03877,
+    139.24629,
+  ],
+}
+`;
+
+exports[`renders mobile circles and gust trails without sprite support 2`] = `
+{
+  "circles": [
+    46,
+    13.44063,
+    14408.05286,
+    22522.94111,
+    1114.73114,
+    0,
+    289.02652,
+  ],
+  "grains": [
+    65,
+    13.0644,
+    19504.34864,
+    23285.73331,
+    187.15921,
+    140.32028,
+  ],
+}
+`;

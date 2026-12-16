@@ -130,44 +130,42 @@ interface SlotSpec {
 
 // 20-slot layout: 14 framing (5 bottom, 3 horizon, 3 left, 3 right = 70%) + 6 center (30%).
 // First 8 slots preserve ~71% framing / ~29% center at MOBILE_SEA_MIST_PARTICLES (28 = 20 + 8).
-const SLOT_BLUEPRINT: readonly SlotSpec[] = [
-  { zone: 'bottom', kind: 'wisp' },
-  { zone: 'horizon', kind: 'wisp' },
-  { zone: 'left', kind: 'wisp' },
-  { zone: 'center', kind: 'droplet' },
-  { zone: 'right', kind: 'wisp' },
-  { zone: 'bottom', kind: 'droplet' },
-  { zone: 'horizon', kind: 'droplet' },
-  { zone: 'center', kind: 'droplet' },
-  { zone: 'bottom', kind: 'wisp' },
-  { zone: 'left', kind: 'droplet' },
-  { zone: 'center', kind: 'droplet' },
-  { zone: 'right', kind: 'droplet' },
-  { zone: 'bottom', kind: 'droplet' },
-  { zone: 'center', kind: 'droplet' },
-  { zone: 'horizon', kind: 'wisp' },
-  { zone: 'left', kind: 'wisp' },
-  { zone: 'center', kind: 'droplet' },
-  { zone: 'right', kind: 'wisp' },
-  { zone: 'bottom', kind: 'droplet' },
-  { zone: 'center', kind: 'droplet' },
-]
-
-const ZONE_BOUNDS: Record<MistZone, { minX: number; maxX: number; minY: number; maxY: number }> = {
-  bottom: { minX: 0.03, maxX: 0.97, minY: 0.80, maxY: 0.99 },
-  horizon: { minX: 0.02, maxX: 0.14, minY: 0.32, maxY: 0.48 },
-  left: { minX: 0.01, maxX: 0.14, minY: 0.16, maxY: 0.88 },
-  right: { minX: 0.86, maxX: 0.99, minY: 0.16, maxY: 0.88 },
-  center: { minX: 0.24, maxX: 0.76, minY: 0.20, maxY: 0.60 },
+function createSlotBlueprint(): readonly SlotSpec[] {
+  return [
+    { zone: 'bottom', kind: 'wisp' },
+    { zone: 'horizon', kind: 'wisp' },
+    { zone: 'left', kind: 'wisp' },
+    { zone: 'center', kind: 'droplet' },
+    { zone: 'right', kind: 'wisp' },
+    { zone: 'bottom', kind: 'droplet' },
+    { zone: 'horizon', kind: 'droplet' },
+    { zone: 'center', kind: 'droplet' },
+    { zone: 'bottom', kind: 'wisp' },
+    { zone: 'left', kind: 'droplet' },
+    { zone: 'center', kind: 'droplet' },
+    { zone: 'right', kind: 'droplet' },
+    { zone: 'bottom', kind: 'droplet' },
+    { zone: 'center', kind: 'droplet' },
+    { zone: 'horizon', kind: 'wisp' },
+    { zone: 'left', kind: 'wisp' },
+    { zone: 'center', kind: 'droplet' },
+    { zone: 'right', kind: 'wisp' },
+    { zone: 'bottom', kind: 'droplet' },
+    { zone: 'center', kind: 'droplet' },
+  ]
 }
 
-const RIGHT_HORIZON = { ...ZONE_BOUNDS.horizon, minX: 0.86, maxX: 0.98 }
-const MOBILE_BOTTOM = { ...ZONE_BOUNDS.bottom, minY: 0.86 }
-
 function mistBounds(zone: MistZone, index: number, count: number) {
-  if (zone === 'bottom' && count === MOBILE_SEA_MIST_PARTICLES) return MOBILE_BOTTOM
-  if (zone === 'horizon' && index % 2 === 0) return RIGHT_HORIZON
-  return ZONE_BOUNDS[zone]
+  const bounds: Record<MistZone, { minX: number; maxX: number; minY: number; maxY: number }> = {
+    bottom: { minX: 0.03, maxX: 0.97, minY: 0.80, maxY: 0.99 },
+    horizon: { minX: 0.02, maxX: 0.14, minY: 0.32, maxY: 0.48 },
+    left: { minX: 0.01, maxX: 0.14, minY: 0.16, maxY: 0.88 },
+    right: { minX: 0.86, maxX: 0.99, minY: 0.16, maxY: 0.88 },
+    center: { minX: 0.24, maxX: 0.76, minY: 0.20, maxY: 0.60 },
+  }
+  if (zone === 'bottom' && count === MOBILE_SEA_MIST_PARTICLES) return { ...bounds.bottom, minY: 0.86 }
+  if (zone === 'horizon' && index % 2 === 0) return { ...bounds.horizon, minX: 0.86, maxX: 0.98 }
+  return bounds[zone]
 }
 
 function nextUnit(p: MistParticle): number {
@@ -179,13 +177,16 @@ function nextUnit(p: MistParticle): number {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296
 }
 
+export function mistChance(sample: number, probability: number): boolean {
+  return sample < probability
+}
+
 function randRange(p: MistParticle, min: number, max: number): number {
   return min + (max - min) * nextUnit(p)
 }
 
 function wrapInRange(value: number, min: number, max: number): number {
   const span = max - min
-  if (span <= 0) return min
   if (value < min) return max - ((min - value) % span)
   if (value > max) return min + ((value - min) % span)
   return value
@@ -213,7 +214,8 @@ function spawnParticle(
     p.duration = randRange(p, 4.0, 7.2)
     p.wobbleAmp = randRange(p, 0.012, 0.024)
     p.wobbleFreq = randRange(p, 0.8, 1.5)
-    p.vx = randRange(p, 0.022, 0.052) * (nextUnit(p) < 0.25 ? -1 : 1)
+    const speed = randRange(p, 0.022, 0.052)
+    p.vx = mistChance(nextUnit(p), 0.25) ? -speed : speed
     p.vy = randRange(p, -0.020, -0.005)
 
     if (p.zone === 'bottom') {
@@ -237,10 +239,10 @@ function spawnParticle(
 
   // Droplet: framing droplets frequently break off from an active framing wisp
   let spawnedFromWisp = false
-  if (p.zone !== 'center' && !initialSeedLife && nextUnit(p) < 0.6) {
-    const limit = Math.min(activeCount, items.length)
-    for (let offset = 0; offset < limit; offset += 1) {
-      const candidate = items[(index + offset) % limit]
+  if (p.zone !== 'center' && !initialSeedLife && mistChance(nextUnit(p), 0.6)) {
+    // Search cyclically until we return to this droplet.
+    for (let offset = 1; offset !== activeCount; offset += 1) {
+      const candidate = items[(index + offset) % activeCount]
       if (candidate.kind === 'wisp' && candidate.zone === p.zone) {
         p.nx = clampInRange(candidate.nx + randRange(p, -0.04, 0.04), bounds.minX, bounds.maxX)
         p.ny = clampInRange(candidate.ny + randRange(p, -0.03, 0.02), bounds.minY, bounds.maxY)
@@ -259,7 +261,9 @@ function spawnParticle(
   p.wobbleFreq = randRange(p, 1.3, 2.8)
   p.baseStretchX = 1
   p.baseStretchY = 1
-  p.vx = randRange(p, 0.032, 0.075) * (p.zone === 'right' ? -1 : p.zone === 'left' ? 1 : nextUnit(p) < 0.3 ? -1 : 1)
+  const speed = randRange(p, 0.032, 0.075)
+  const leftward = p.zone === 'right' || (p.zone !== 'left' && mistChance(nextUnit(p), 0.3))
+  p.vx = leftward ? -speed : speed
   p.vy = randRange(p, -0.065, -0.020)
 
   if (p.zone === 'center') {
@@ -272,12 +276,13 @@ function spawnParticle(
 }
 
 export function createSeaMistPool(): SeaMistPool {
+  const blueprint = createSlotBlueprint()
   const items: MistParticle[] = Array.from({ length: MAX_SEA_MIST_PARTICLES }, (_, index) => {
-    const spec = SLOT_BLUEPRINT[index % SLOT_BLUEPRINT.length]
+    const spec = blueprint[index % blueprint.length]
     return Object.seal<MistParticle>({
       kind: spec.kind,
       zone: spec.zone,
-      color: MIST_PALETTE[index % MIST_PALETTE.length],
+      color: MIST_PALETTE[0],
       x: 0,
       y: 0,
       radius: 0,
@@ -322,6 +327,8 @@ export function createSeaMistPool(): SeaMistPool {
     gustDirection: 0,
   })
 
+  const getGustStrength = () => (gustRemainingMs / SPRAY_DURATION_MS) ** 2
+
   return {
     capacity: MAX_SEA_MIST_PARTICLES,
     configure(count) {
@@ -336,23 +343,15 @@ export function createSeaMistPool(): SeaMistPool {
       gustRemainingMs = 0
       gustDirection = 0
     },
-    getGustStrength() {
-      if (gustRemainingMs <= 0) return 0
-      const ratio = gustRemainingMs / SPRAY_DURATION_MS
-      return ratio * ratio
-    },
-    getGustDirection() {
-      return gustRemainingMs > 0 ? gustDirection : 0
-    },
+    getGustStrength,
+    getGustDirection: () => gustDirection,
     step(dtMs, width, height) {
       const safeDtMs = Math.max(0, dtMs)
-      if (gustRemainingMs > 0) {
-        gustRemainingMs = Math.max(0, gustRemainingMs - safeDtMs)
-        if (gustRemainingMs <= 0) gustDirection = 0
-      }
+      gustRemainingMs = Math.max(0, gustRemainingMs - safeDtMs)
+      if (gustRemainingMs === 0) gustDirection = 0
 
-      const gustStrength = gustRemainingMs > 0 ? Math.pow(gustRemainingMs / SPRAY_DURATION_MS, 2) : 0
-      const dir = gustRemainingMs > 0 ? gustDirection : 0
+      const gustStrength = getGustStrength()
+      const dir = gustDirection
       const dt = Math.min(0.05, safeDtMs / 1000)
 
       for (let i = 0; i < activeCount; i += 1) {
@@ -360,13 +359,13 @@ export function createSeaMistPool(): SeaMistPool {
         const bounds = mistBounds(p.zone, i, activeCount)
         const speedMul = p.kind === 'wisp' ? 1 + gustStrength * 1.4 : 1 + gustStrength * 1.6
 
-        if (dt > 0) {
+        if (dt !== 0) {
           p.life += (dt / p.duration) * speedMul
           if (p.life >= 1) {
             spawnParticle(p, i, items, activeCount, false)
           } else {
-            const gustPushX = dir !== 0 ? dir * gustStrength * (p.kind === 'wisp' ? 0.08 : 0.14) : 0
-            const gustPushY = dir !== 0 ? dir * gustStrength * (p.kind === 'wisp' ? 0.035 : 0.06) : 0
+            const gustPushX = dir * gustStrength * (p.kind === 'wisp' ? 0.08 : 0.14)
+            const gustPushY = dir * gustStrength * (p.kind === 'wisp' ? 0.035 : 0.06)
             const sway = Math.sin(p.phase + p.life * Math.PI * 2 * p.wobbleFreq) * p.wobbleAmp
 
             if (p.kind === 'wisp') {
@@ -385,48 +384,33 @@ export function createSeaMistPool(): SeaMistPool {
         }
 
         if (p.kind === 'wisp') {
-          let envelope = 1
-          let scale = 1
-          if (p.life < 0.22) {
-            const u = p.life / 0.22
-            envelope = 1 - (1 - u) * (1 - u)
-            scale = 0.72 + 0.28 * u
-            p.disintegration = 0
-          } else if (p.life < 0.6) {
-            const u = (p.life - 0.22) / 0.38
-            envelope = 1
-            scale = 1 + 0.24 * u
-            p.disintegration = 0
-          } else {
-            const u = Math.min(1, (p.life - 0.6) / 0.4)
-            p.disintegration = u
-            envelope = Math.max(0, 1 - u * u)
-            scale = 1.24 + 0.22 * u
-          }
+          const rise = Math.min(1, p.life / 0.22)
+          const expand = clampInRange((p.life - 0.22) / 0.38, 0, 1)
+          p.disintegration = Math.max(0, (p.life - 0.6) / 0.4)
+          const envelope = 1 - (1 - rise) ** 2 - p.disintegration ** 2
+          const scale = 0.72 + 0.28 * rise + 0.24 * expand + 0.22 * p.disintegration
 
           p.stretchX = p.baseStretchX + 0.55 * p.disintegration + gustStrength * 0.45
           p.stretchY = p.baseStretchY * (1 - 0.12 * p.disintegration)
           p.radius = p.baseRadius * scale
-          const gustBoost = p.zone === 'center' ? 1 + gustStrength * 0.12 : 1 + gustStrength * 0.25
-          p.alpha = Math.min(p.zone === 'center' ? 0.16 : 0.68, p.maxAlpha * envelope * gustBoost)
+          const gustBoost = 1 + gustStrength * 0.25
+          p.alpha = Math.min(0.68, p.maxAlpha * envelope * gustBoost)
         } else {
-          const fadeIn = p.life < 0.14 ? p.life / 0.14 : 1
-          const fadeOut = p.life > 0.52 ? Math.max(0, 1 - (p.life - 0.52) / 0.48) : 1
+          const fadeIn = Math.min(1, p.life / 0.14)
+          const fadeOut = Math.min(1, 1 - (p.life - 0.52) / 0.48)
           const envelope = Math.max(0, fadeIn * fadeOut)
           p.radius = Math.max(0.6, p.baseRadius * (1 - 0.58 * p.life))
           p.stretchX = 1
           p.stretchY = 1
           p.disintegration = Math.max(0, (p.life - 0.35) / 0.65)
           const gustBoost = p.zone === 'center' ? 1 : 1 + gustStrength * 0.22
-          const cap = p.zone === 'center' ? 0.14 : 0.90
-          p.alpha = Math.min(cap, p.maxAlpha * envelope * gustBoost)
+          p.alpha = Math.min(0.90, p.maxAlpha * envelope * gustBoost)
         }
 
         p.x = clampInRange(p.nx, bounds.minX, bounds.maxX) * width
         p.y = clampInRange(p.ny, bounds.minY, bounds.maxY) * height
       }
 
-      frame.count = activeCount
       frame.gustStrength = gustStrength
       frame.gustDirection = dir
       return frame

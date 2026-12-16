@@ -14,29 +14,32 @@ import '../styles/ocean.css'
 
 const MIST_SPRITE_SIZE = 96
 const BRUSH_FADE_MS = 360
-const GRAINS = Array.from({ length: 40 }, (_, index) => ({
-  release: ((index * 13) % 41) / 41,
-  spread: ((index * 17) % 41) / 41,
-  lift: ((index * 19) % 41) / 41,
-  size: 1.15 + ((index * 7) % 11) / 7,
-}))
-const MIST_RGB: Record<MistColor, string> = {
-  '#faf1da': '250, 241, 218',
-  '#d8eff3': '216, 239, 243',
-  '#c2e5eb': '194, 229, 235',
+
+function createGrains() {
+  return Array.from({ length: 40 }, (_, index) => ({
+    release: ((index * 13) % 41) / 41,
+    spread: ((index * 17) % 41) / 41,
+    lift: ((index * 19) % 41) / 41,
+    size: 1.15 + ((index * 7) % 11) / 7,
+  }))
 }
 
-function createMistSprites(root: Document): Record<MistColor, HTMLCanvasElement> | null {
+function createMistSprites(root: Document): Record<MistColor, HTMLCanvasElement> | undefined {
+  const mistRgb: Record<MistColor, string> = {
+    '#faf1da': '250, 241, 218',
+    '#d8eff3': '216, 239, 243',
+    '#c2e5eb': '194, 229, 235',
+  }
   try {
     const sprites = {} as Record<MistColor, HTMLCanvasElement>
     for (const color of MIST_PALETTE) {
       const sprite = root.createElement('canvas')
       sprite.width = MIST_SPRITE_SIZE
       sprite.height = MIST_SPRITE_SIZE
-      const sCtx = sprite.getContext('2d')
-      if (!sCtx || typeof sCtx.createRadialGradient !== 'function') return null
+      // A missing context or gradient API falls back to circles via the catch below.
+      const sCtx = sprite.getContext('2d')!
 
-      const rgb = MIST_RGB[color]
+      const rgb = mistRgb[color]
       const puffs: readonly [number, number, number, number, number, number][] = [
         [48, 48, 44, 0.84, 0.50, 0.18],
         [32, 46, 32, 0.56, 0.26, 0.08],
@@ -57,9 +60,7 @@ function createMistSprites(root: Document): Record<MistColor, HTMLCanvasElement>
       sprites[color] = sprite
     }
     return sprites
-  } catch {
-    return null
-  }
+  } catch { /* fallback to circles */ }
 }
 
 export function mountBoundaries(root: Document, events: VoyageEventBus) {
@@ -73,7 +74,8 @@ export function mountBoundaries(root: Document, events: VoyageEventBus) {
   if (!ctx) return () => {}
 
   const drawCtx = ctx
-  const sprites = typeof drawCtx.drawImage === 'function' ? createMistSprites(root) : null
+  const grains = createGrains()
+  const sprites = typeof drawCtx.drawImage === 'function' ? createMistSprites(root) : undefined
   root.body.append(canvas)
 
   const pool = createSeaMistPool()
@@ -84,7 +86,7 @@ export function mountBoundaries(root: Document, events: VoyageEventBus) {
   let current: IslandId | null = initial && isIslandId(initial) ? initial : null
   let activeDirection: SprayDirection | 0 = 0
   let rafId: number | null = null
-  let lastTimestamp: number | null = null
+  let lastTimestamp: number
   let currentDpr = 1
   let disposed = false
   let brushX = 0
@@ -92,7 +94,7 @@ export function mountBoundaries(root: Document, events: VoyageEventBus) {
   let brushRemaining = 0
 
   const syncBudget = () => {
-    const budget = seaMistBudget(window.innerWidth, window.innerHeight, window.devicePixelRatio || 1)
+    const budget = seaMistBudget(window.innerWidth, window.innerHeight, window.devicePixelRatio ?? 1)
     canvas.width = budget.width
     canvas.height = budget.height
     currentDpr = budget.dpr
@@ -103,7 +105,7 @@ export function mountBoundaries(root: Document, events: VoyageEventBus) {
     const frame = pool.step(dtMs, canvas.width, canvas.height)
     drawCtx.clearRect(0, 0, canvas.width, canvas.height)
     brushRemaining = Math.max(0, brushRemaining - dtMs)
-    const grainCount = frame.count === MOBILE_SEA_MIST_PARTICLES ? 16 : GRAINS.length
+    const grainCount = frame.count === MOBILE_SEA_MIST_PARTICLES ? 16 : grains.length
 
     for (let i = 0; i < frame.count; i += 1) {
       const p = frame.particles[i]
@@ -112,14 +114,14 @@ export function mountBoundaries(root: Document, events: VoyageEventBus) {
       if (p.kind === 'wisp') {
         const rx = p.radius * p.stretchX * currentDpr
         const ry = p.radius * p.stretchY * currentDpr
-        const brush = brushRemaining > 0
+        const brush = brushRemaining !== 0
           ? Math.max(0, 1 - Math.hypot((p.x - brushX) / (rx * 0.75), (p.y - brushY) / (ry + 24 * currentDpr)))
             * (brushRemaining / BRUSH_FADE_MS)
           : 0
         const breakup = Math.max(p.disintegration, brush * 0.86)
         // Side wisps shed out toward open water. Foreground wisps trail with the wind.
         const tail = p.zone === 'bottom'
-          ? Math.sign(p.vx) * -1
+          ? -Math.sign(p.vx)
           : p.x < canvas.width / 2 ? -1 : 1
         const coreRadius = rx * (1 - breakup * 0.37)
         const coreX = p.x - tail * rx * breakup * 0.20
@@ -136,9 +138,9 @@ export function mountBoundaries(root: Document, events: VoyageEventBus) {
 
         // Stagger release across the same edge so the grains thin out as they drift away.
         drawCtx.fillStyle = p.color
-        const phase = Math.floor(p.phase * GRAINS.length / (Math.PI * 2))
+        const phase = Math.floor(p.phase * grains.length / (Math.PI * 2))
         for (let j = 0; j < grainCount; j += 1) {
-          const grain = GRAINS[(j + phase) % GRAINS.length]
+          const grain = grains[(j + phase) % grains.length]
           const drift = breakup * 1.4 - grain.release * 0.68
           if (drift <= 0 || drift >= 1) continue
 
@@ -165,7 +167,7 @@ export function mountBoundaries(root: Document, events: VoyageEventBus) {
 
         if (p.disintegration > 0.25 || frame.gustStrength > 0.15) {
           const trailShift = (4 + 6 * p.disintegration) * currentDpr
-          const dirSign = p.vx >= 0 ? -1 : 1
+          const dirSign = -Math.sign(p.vx)
           drawCtx.globalAlpha = p.alpha * 0.55
           drawCtx.beginPath()
           drawCtx.arc(
@@ -181,7 +183,7 @@ export function mountBoundaries(root: Document, events: VoyageEventBus) {
     }
 
     drawCtx.globalAlpha = 1
-    if (frame.gustStrength <= 0 && activeDirection !== 0) {
+    if (frame.gustStrength === 0 && activeDirection !== 0) {
       activeDirection = 0
       canvas.dataset.sprayState = 'ambient'
       delete canvas.dataset.sprayTo
@@ -193,7 +195,6 @@ export function mountBoundaries(root: Document, events: VoyageEventBus) {
       cancelAnimationFrame(rafId)
       rafId = null
     }
-    lastTimestamp = null
     brushRemaining = 0
     activeDirection = 0
     pool.calmGust()
@@ -204,18 +205,15 @@ export function mountBoundaries(root: Document, events: VoyageEventBus) {
   }
 
   const tick = (now: number) => {
-    if (disposed || reduced || hidden) {
-      pause()
-      return
-    }
-    const dtMs = lastTimestamp === null ? 16 : Math.max(0, now - lastTimestamp)
+    if (rafId === null) return
+    const dtMs = Math.max(0, now - lastTimestamp)
     lastTimestamp = now
     renderFrame(dtMs)
     rafId = requestAnimationFrame(tick)
   }
 
   const startLoop = () => {
-    if (disposed || reduced || hidden || rafId !== null) return
+    if (reduced || hidden || rafId !== null) return
     syncBudget()
     canvas.hidden = false
     canvas.dataset.sprayState = activeDirection !== 0 ? 'gust' : 'ambient'
@@ -228,27 +226,23 @@ export function mountBoundaries(root: Document, events: VoyageEventBus) {
     activeDirection = 0
     pool.calmGust()
     delete canvas.dataset.sprayTo
-    if (!disposed && !reduced && !hidden) {
-      startLoop()
-      canvas.dataset.sprayState = 'ambient'
-    }
+    startLoop()
+    if (rafId !== null) canvas.dataset.sprayState = 'ambient'
   }
 
   const startGust = (to: IslandId, direction: SprayDirection) => {
-    if (disposed || reduced || hidden) return
     activeDirection = direction
     pool.triggerGust(direction)
     canvas.dataset.sprayTo = to
     if (rafId === null) {
       startLoop()
     } else {
-      canvas.hidden = false
       canvas.dataset.sprayState = 'gust'
     }
   }
 
   const onResize = () => {
-    if (disposed || reduced || hidden) return
+    if (reduced || hidden) return
     syncBudget()
     renderFrame(0)
   }
@@ -279,12 +273,12 @@ export function mountBoundaries(root: Document, events: VoyageEventBus) {
     events.on('motion:change', ({ reduced: next }) => {
       reduced = next
       if (reduced) pause()
-      else if (!hidden) startLoop()
+      else startLoop()
     }),
     events.on('visibility:change', ({ hidden: next }) => {
       hidden = next
       if (hidden) pause()
-      else if (!reduced) startLoop()
+      else startLoop()
     }),
     events.on('effect:cancel', ({ cause }) => {
       if (cause === 'dispose') dispose()
@@ -293,7 +287,7 @@ export function mountBoundaries(root: Document, events: VoyageEventBus) {
     }),
   ]
 
-  if (!reduced && !hidden) startLoop()
+  startLoop()
 
   function dispose() {
     if (disposed) return
