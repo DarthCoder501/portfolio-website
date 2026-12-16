@@ -1,17 +1,22 @@
+import { buildLaboonWelcomeStage, buildReverseMountainStage } from '../art/reverse-mountain'
 import { createVoyageRoute, getNextRouteStop, isIslandId, type IslandId } from '../content/route'
 import {
   activeStageSlot,
+  computeShipPose,
   directionBearing,
   firstSlotForIsland,
   flythroughDepth,
   slotScrollOffset,
   type ScrollDirection,
+  type ShipDock,
   type VoyageProgressDetail,
+  type VoyageStageKind,
   type VoyageStageSpec,
 } from '../motion/flythrough'
 import { getReducedMotionQuery } from '../motion/preferences'
 import type { VoyageEventBus } from './registry'
 import '../styles/flythrough.css'
+import '../styles/reverse-mountain.css'
 
 export interface VoyageFlythroughController {
   readonly stages: readonly VoyageStageSpec[]
@@ -29,6 +34,7 @@ export function getVoyageFlythrough(doc: Document): VoyageFlythroughController |
 interface StageEntry extends VoyageStageSpec {
   readonly element: HTMLElement
   readonly shipChannel: HTMLElement | null
+  readonly shipAnchor: HTMLElement | null
 }
 
 /**
@@ -37,13 +43,51 @@ interface StageEntry extends VoyageStageSpec {
  */
 function collectStages(main: HTMLElement): StageEntry[] {
   const routeById = new Map(createVoyageRoute().map(stop => [stop.id, stop]))
-  const raw: Array<{ islandId: IslandId; direction: ScrollDirection | null; element: HTMLElement }> = []
+  const raw: Array<{
+    islandId: IslandId
+    direction: ScrollDirection | null
+    element: HTMLElement
+    stageKind: VoyageStageKind
+    islandLabel?: string
+    nextIslandLabel?: string | null
+  }> = []
 
   const intro = main.querySelector<HTMLElement>('section#intro')
-  if (intro) raw.push({ islandId: 'intro', direction: 'right', element: intro })
+  if (intro) raw.push({ islandId: 'intro', direction: 'right', element: intro, stageKind: 'island' })
 
   const about = main.querySelector<HTMLElement>('section#about')
-  if (about) raw.push({ islandId: 'about', direction: 'down', element: about })
+  const ascent = main.querySelector<HTMLElement>('[data-reverse-mountain="ascent"]')
+  const laboon = main.querySelector<HTMLElement>('[data-reverse-mountain="laboon"]')
+
+  if (about) {
+    raw.push({
+      islandId: 'about',
+      direction: 'down',
+      element: about,
+      stageKind: 'island',
+      nextIslandLabel: ascent ? 'Reverse Mountain' : undefined,
+    })
+  }
+  if (ascent) {
+    raw.push({
+      islandId: 'about',
+      direction: 'down',
+      element: ascent,
+      stageKind: 'reverse-mountain-ascent',
+      islandLabel: 'Reverse Mountain · Ascent',
+      nextIslandLabel: 'Twin Capes',
+    })
+  }
+  if (laboon) {
+    raw.push({
+      islandId: 'about',
+      direction: 'down',
+      element: laboon,
+      stageKind: 'reverse-mountain-laboon',
+      islandLabel: 'Grand Line · Twin Capes',
+      nextIslandLabel: 'Bounty Board',
+    })
+  }
 
   const experience = main.querySelector<HTMLElement>('section#experience')
   if (experience) {
@@ -55,20 +99,21 @@ function collectStages(main: HTMLElement): StageEntry[] {
         islandId: 'experience',
         direction: posterDirs[index % posterDirs.length],
         element: poster,
+        stageKind: 'poster',
       })
     })
     const recognition = experience.querySelector<HTMLElement>('[data-strip="recognition"]')
     if (recognition) {
-      raw.push({ islandId: 'experience', direction: 'right', element: recognition })
+      raw.push({ islandId: 'experience', direction: 'right', element: recognition, stageKind: 'island' })
     }
   }
 
   const projects = main.querySelector<HTMLElement>('section#projects')
   // Grand Line exits downward so horizontal swipe stays 100% free for the Devil Fruit carousel
-  if (projects) raw.push({ islandId: 'projects', direction: 'down', element: projects })
+  if (projects) raw.push({ islandId: 'projects', direction: 'down', element: projects, stageKind: 'island' })
 
   const contact = main.querySelector<HTMLElement>('section#contact')
-  if (contact) raw.push({ islandId: 'contact', direction: null, element: contact })
+  if (contact) raw.push({ islandId: 'contact', direction: null, element: contact, stageKind: 'island' })
 
   return raw.map((item, slot) => {
     const stop = routeById.get(item.islandId)!
@@ -82,14 +127,18 @@ function collectStages(main: HTMLElement): StageEntry[] {
     return {
       slot,
       islandId: item.islandId,
-      islandLabel: stop.label,
-      nextIslandLabel: nextStop ? nextStop.loreLabel : null,
+      islandLabel: item.islandLabel ?? stop.label,
+      nextIslandLabel: item.nextIslandLabel !== undefined
+        ? item.nextIslandLabel
+        : (nextStop ? nextStop.loreLabel : null),
       nextIslandId: nextStop ? nextStop.id : null,
       direction: dir,
       bearing: directionBearing(dir),
       enterX,
+      stageKind: item.stageKind,
       element: item.element,
       shipChannel: item.element.querySelector('.poster-sea-channel'),
+      shipAnchor: item.element.querySelector<HTMLElement>('[data-ship-anchor]'),
     }
   })
 }
@@ -110,12 +159,19 @@ function buildSeaBackdrop(doc: Document): HTMLElement {
         <div class="voyage-sea-lane"></div>
       </div>
     </div>
-    <div class="voyage-sunny-sail">
-      <img src="/art/voyage/sunny-cutout.svg" alt="" width="240" height="154" />
-      <span class="voyage-ship-wake"></span>
-    </div>
   `
   return world
+}
+
+function buildSunnyShip(doc: Document): HTMLElement {
+  const ship = doc.createElement('div')
+  ship.className = 'voyage-sunny-sail'
+  ship.setAttribute('aria-hidden', 'true')
+  ship.innerHTML = `
+    <img src="/art/voyage/sunny-cutout.svg" alt="" width="240" height="154" />
+    <span class="voyage-ship-wake"></span>
+  `
+  return ship
 }
 
 export function mountFlythrough(root: Document, events: VoyageEventBus) {
@@ -125,9 +181,21 @@ export function mountFlythrough(root: Document, events: VoyageEventBus) {
   const preference = view?.matchMedia?.(getReducedMotionQuery())
   if (!view || !main || !preference || preference.matches) return () => {}
 
+  const injectedStages: HTMLElement[] = []
+  const aboutSection = main.querySelector<HTMLElement>('section#about')
+  if (aboutSection) {
+    const ascentStage = buildReverseMountainStage(doc)
+    const laboonStage = buildLaboonWelcomeStage(doc)
+    aboutSection.after(ascentStage, laboonStage)
+    injectedStages.push(ascentStage, laboonStage)
+  }
+
   const stages = collectStages(main)
   const count = stages.length
-  if (count < 2) return () => {}
+  if (count < 2) {
+    for (const el of injectedStages) el.remove()
+    return () => {}
+  }
 
   const runway = doc.createElement('div')
   runway.className = 'voyage-runway'
@@ -139,8 +207,9 @@ export function mountFlythrough(root: Document, events: VoyageEventBus) {
   viewport.dataset.voyageViewport = ''
 
   const seaWorld = buildSeaBackdrop(doc)
+  const sunnyShip = buildSunnyShip(doc)
   main.before(runway)
-  viewport.append(seaWorld, main)
+  viewport.append(seaWorld, main, sunnyShip)
   runway.append(viewport)
 
   main.dataset.voyageFlythrough = ''
@@ -167,9 +236,37 @@ export function mountFlythrough(root: Document, events: VoyageEventBus) {
   let touching = false
 
   // Offset coordinates stay fixed while the stage itself moves in perspective.
-  const shipDock = ({ shipChannel }: StageEntry) => shipChannel?.offsetWidth
-    ? (view.innerWidth - shipChannel.parentElement!.offsetWidth) / 2 + shipChannel.offsetLeft + shipChannel.offsetWidth / 2
-    : view.innerWidth / 2
+  const resolveShipDock = (stage: StageEntry): ShipDock => {
+    if (stage.shipAnchor && stage.element.offsetWidth > 0 && stage.element.offsetHeight > 0) {
+      let localX = stage.shipAnchor.offsetLeft + stage.shipAnchor.offsetWidth / 2
+      let localY = stage.shipAnchor.offsetTop + stage.shipAnchor.offsetHeight / 2
+      let parent = stage.shipAnchor.offsetParent as HTMLElement | null
+      while (parent && parent !== stage.element && stage.element.contains(parent)) {
+        localX += parent.offsetLeft
+        localY += parent.offsetTop
+        parent = parent.offsetParent as HTMLElement | null
+      }
+      const stageLeft = (view.innerWidth - stage.element.offsetWidth) / 2
+      const stageTop = (view.innerHeight - stage.element.offsetHeight) / 2
+      return {
+        x: stageLeft + localX,
+        yPct: ((stageTop + localY) / Math.max(1, view.innerHeight)) * 100,
+      }
+    }
+    if (stage.shipChannel?.offsetWidth) {
+      const x = (view.innerWidth - stage.shipChannel.parentElement!.offsetWidth) / 2
+        + stage.shipChannel.offsetLeft
+        + stage.shipChannel.offsetWidth / 2
+      return { x, yPct: 53 }
+    }
+    if (stage.stageKind === 'reverse-mountain-ascent') {
+      return { x: view.innerWidth * 0.34, yPct: 50 }
+    }
+    if (stage.stageKind === 'reverse-mountain-laboon') {
+      return { x: view.innerWidth * 0.53, yPct: 68 }
+    }
+    return { x: view.innerWidth / 2, yPct: 87 }
+  }
 
   const getSpan = () => Math.max(1, runway.offsetHeight - view.innerHeight)
   const getRunwayTop = () => runway.getBoundingClientRect().top + view.scrollY
@@ -205,13 +302,15 @@ export function mountFlythrough(root: Document, events: VoyageEventBus) {
     const to = stages[upperIdx]
     const travel = Math.sin(frac * Math.PI)
     const horizontal = from.direction === 'left' ? -1 : from.direction === 'right' ? 1 : 0
-    const shipX = shipDock(from) * (1 - frac) + shipDock(to) * frac
-    const dockY = (stage: StageEntry) => stage.shipChannel?.offsetWidth ? 0.53 : 0.87
-    const shipY = dockY(from) * (1 - frac) + dockY(to) * frac
-    viewport.style.setProperty('--ship-x', `calc(${shipX}px + ${horizontal * travel * 13}vw)`)
-    viewport.style.setProperty('--ship-y', `${(shipY + (horizontal === 0 ? travel * 0.1 : 0)) * 100}%`)
+    const pose = computeShipPose(currentDepth, stages, resolveShipDock(from), resolveShipDock(to), view.innerHeight)
+    viewport.style.setProperty('--ship-x', pose.xExpr)
+    viewport.style.setProperty('--ship-y', `${pose.yPct.toFixed(2)}%`)
+    viewport.style.setProperty('--ship-tilt', `${pose.tiltDeg.toFixed(2)}deg`)
+    viewport.style.setProperty('--ship-scale', `${pose.scale.toFixed(3)}`)
+    if (pose.onMountain) viewport.dataset.shipLayer = 'mountain'
+    else delete viewport.dataset.shipLayer
     viewport.toggleAttribute('data-ship-underway', currentDepth > 0.03)
-    viewport.toggleAttribute('data-ship-port', horizontal === -1 && travel > 0.04)
+    viewport.toggleAttribute('data-ship-port', !pose.onMountain && horizontal === -1 && travel > 0.04)
 
     const driftX = (stages[lowerIdx].enterX * (1 - frac) + stages[upperIdx].enterX * frac) * 0.16
 
@@ -470,8 +569,11 @@ export function mountFlythrough(root: Document, events: VoyageEventBus) {
       stage.element.style.removeProperty('--enter-x')
       stage.element.style.removeProperty('--exit-x')
     })
-    runway.before(main)
-    runway.remove()
+    for (const el of injectedStages) el.remove()
+    if (runway.isConnected) {
+      runway.before(main)
+      runway.remove()
+    }
   }
 
   const offMotion = events.on('motion:change', ({ reduced }) => { if (reduced) stop() })
