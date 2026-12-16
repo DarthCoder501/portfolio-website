@@ -20,8 +20,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: linux, os: ubuntu-24.04, browsers: '--with-deps chromium firefox webkit', projects: '' }
-          - { name: windows, os: windows-latest, browsers: chromium, projects: '--project=chromium' }
+          - { name: linux, os: ubuntu-24.04 }
+          - { name: windows, os: windows-latest }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -38,9 +38,19 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
       - run: npm test
-      - run: npx playwright install ${{ matrix.browsers }}
+      - run: npx playwright install chromium
+        if: matrix.name == 'windows'
       - name: Run browser matrix and record runner evidence
-        run: npx playwright test --config tests/tooling/platform-playwright.config.ts ${{ matrix.projects }}
+        if: matrix.name == 'windows'
+        run: npx playwright test --config tests/tooling/platform-playwright.config.ts --project=chromium
+      - name: Run browser matrix and record runner evidence
+        if: matrix.name == 'linux'
+        run: |
+          version=$(node -p "require('./package-lock.json').packages['node_modules/@playwright/test'].version")
+          docker run --rm --init --ipc=host --user "$(id -u):$(id -g)" \
+            -e HOME=/tmp -e CI -e PLATFORM_EVIDENCE_DIR \
+            -v "$PWD:/work" -w /work "mcr.microsoft.com/playwright:v${version}-noble" \
+            node node_modules/@playwright/test/cli.js test --config tests/tooling/platform-playwright.config.ts
       - name: Security scans
         if: ${{ !cancelled() && matrix.name == 'linux' }}
         run: npm run security
