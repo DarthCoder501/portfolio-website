@@ -138,3 +138,112 @@ test('M09-1− / M09-2+ / M09-2− · interruptions, exclusion priority, reduced
   const coldBtn = document.querySelector<HTMLButtonElement>('[data-hat-button]')!
   expect([coldBtn.dataset.hatStatus, frames.size]).toEqual(['idle', 0]); coldBtn.click(); expect([coldBtn.dataset.hatStatus, frames.size]).toEqual(['idle', 0])
 })
+
+afterEach(() => {
+  vi.useRealTimers()
+  delete document.documentElement.dataset.voyageStep
+  delete document.documentElement.dataset.voyageMobile
+})
+
+function windFixture(width: number, coarse = false) {
+  vi.useFakeTimers()
+  const runtime = setup()
+  vi.stubGlobal('innerWidth', width)
+  if (coarse) vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query === '(pointer: coarse)', addEventListener: vi.fn(), removeEventListener: vi.fn(),
+  }))
+  const random = vi.spyOn(Math, 'random').mockReturnValue(0.5)
+  const handle = mount({ key: 'hat', root: document, events: runtime.events })!
+  handles.push(handle)
+  const button = document.querySelector<HTMLElement>('[data-hat-button]')!
+  const progress = (slot: number) => {
+    document.documentElement.dataset.voyageStep = String(slot)
+    document.dispatchEvent(new Event('voyage:progress'))
+  }
+  return { ...runtime, button, handle, progress, random }
+}
+
+test('desktop winds repeat, reset on resize and stop on compact or coarse screens', () => {
+  const { button, handle, stepFrame } = windFixture(1000)
+  vi.advanceTimersByTime(5000)
+  window.dispatchEvent(new Event('resize'))
+  vi.advanceTimersByTime(5099)
+  expect(button.dataset.hatStatus).toBe('idle')
+  vi.advanceTimersByTime(1)
+  expect(button.dataset.hatStatus).toBe('flying')
+  stepFrame(16)
+  const model = createHatPhysics({ x: 12, y: 340 })
+  model.fling({ vx: 700, vy: -470, angularVelocity: 890 })
+  const { x, y, angle } = model.step(16, { left: 12, right: 988, top: 12, bottom: 388 })
+  expect(pos(button)).toEqual({ x, y, angle })
+  handle.cancel?.('route')
+  vi.advanceTimersByTime(5100)
+  expect(button.dataset.hatStatus).toBe('flying')
+  vi.stubGlobal('innerWidth', 768)
+  window.dispatchEvent(new Event('resize'))
+  vi.advanceTimersByTime(7000)
+  expect(button.dataset.hatStatus).toBe('settled')
+  handle.dispose?.()
+  const touch = windFixture(1024, true)
+  vi.advanceTimersByTime(7000)
+  expect(touch.button.dataset.hatStatus).toBe('idle')
+})
+
+test('travel debounces slot changes and directs wind from the midpoint and upper half', () => {
+  const { button, progress, random, stepFrame, events } = windFixture(600)
+  const overlay = button.parentElement!
+  overlay.style.paddingLeft = '300px'
+  vi.stubGlobal('innerHeight', 260)
+  window.dispatchEvent(new Event('resize'))
+  overlay.style.paddingLeft = ''
+  vi.stubGlobal('innerHeight', 400)
+  expect(pos(button)).toMatchObject({ x: 300, y: 200 })
+  progress(0); vi.advanceTimersByTime(120)
+  progress(0); vi.advanceTimersByTime(120)
+  expect(button.dataset.hatStatus).toBe('idle')
+  progress(1); vi.advanceTimersByTime(60); progress(2); vi.advanceTimersByTime(119)
+  expect(button.dataset.hatStatus).toBe('idle')
+  random.mockReturnValue(0.25)
+  vi.advanceTimersByTime(1)
+  stepFrame(16)
+  const model = createHatPhysics({ x: 300, y: 200 })
+  model.fling({ vx: -590, vy: -375, angularVelocity: -770 })
+  const { x, y, angle } = model.step(16, { left: 12, right: 588, top: 12, bottom: 388 })
+  expect(pos(button)).toEqual({ x, y, angle })
+  Object.defineProperty(window, 'scrollY', { configurable: true, value: 100 })
+  window.dispatchEvent(new Event('scroll'))
+  events.emit('island:change', { islandId: 'about' })
+  expect(button.dataset.hatStatus).toBe('flying')
+  delete document.documentElement.dataset.voyageStep
+  events.emit('island:change', { islandId: 'about' })
+  expect(button.dataset.hatStatus).toBe('settled')
+  progress(3); vi.advanceTimersByTime(120); stepFrame(32)
+  expect(pos(button)!.y).toBeGreaterThan(y)
+})
+
+test.each(['voyageMobile', 'voyageStep'])('scroll layout is deferred for %s and cancelled on teardown', key => {
+  const link = document.body.appendChild(document.createElement('button'))
+  const measure = vi.spyOn(link, 'getBoundingClientRect')
+  const { handle, button, events, progress } = windFixture(900)
+  document.documentElement.dataset[key] = 'true'
+  const scroll = () => window.dispatchEvent(new Event('scroll'))
+  measure.mockClear()
+  scroll(); vi.advanceTimersByTime(60); scroll(); vi.advanceTimersByTime(119)
+  expect(measure).not.toHaveBeenCalled()
+  vi.advanceTimersByTime(1)
+  expect(measure).toHaveBeenCalledOnce()
+  scroll(); button.click(); measure.mockClear(); vi.advanceTimersByTime(120)
+  expect(measure).not.toHaveBeenCalled()
+  progress(0)
+  expect(measure).toHaveBeenCalledOnce()
+  measure.mockClear()
+  events.emit('island:change', { islandId: 'about' })
+  expect(measure).toHaveBeenCalledOnce()
+  events.emit('visibility:change', { hidden: true })
+  scroll(); handle.cancel?.('route')
+  expect(vi.getTimerCount()).toBe(1)
+  progress(1); scroll()
+  expect(vi.getTimerCount()).toBe(3)
+  handle.dispose?.()
+  expect(vi.getTimerCount()).toBe(0)
+})

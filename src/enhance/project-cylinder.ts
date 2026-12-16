@@ -56,9 +56,10 @@ export function mount(ctx: EnhancementContext): EnhancementHandle | undefined {
   let offscreen = false
   let autoTimer: number | undefined
 
+  const renderAngle = () => list.style.setProperty('--cylinder-angle', `${selection.angle + (previewOffset ?? 0)}deg`)
   const render = () => {
-    const { index, angle } = selection
-    list.style.setProperty('--cylinder-angle', `${angle + (previewOffset ?? 0)}deg`)
+    const { index } = selection
+    renderAngle()
     panels.forEach((panel, i) => {
       const isActive = i === index
       panel.dataset.cylinderRole = isActive ? 'active' : 'side'
@@ -89,7 +90,7 @@ export function mount(ctx: EnhancementContext): EnhancementHandle | undefined {
     pending = finish
     previewOffset = null
 
-    if (target.index !== previousIndex || target.angle !== selection.angle) {
+    if (target.angle !== selection.angle) {
       if (articles[previousIndex].contains(doc.activeElement)) {
         triggers[target.index]?.focus({ preventScroll: true })
         if (pending !== finish) return
@@ -135,21 +136,15 @@ export function mount(ctx: EnhancementContext): EnhancementHandle | undefined {
   }
 
   const setPreviewAngle = (deltaDeg: number | null) => {
-    if (deltaDeg === null) {
-      previewOffset = null
-    } else {
-      delete list.dataset.cylinderMoving
-      previewOffset = deltaDeg
-    }
-    list.style.setProperty('--cylinder-angle', `${selection.angle + (previewOffset ?? 0)}deg`)
+    if (deltaDeg !== null) delete list.dataset.cylinderMoving
+    previewOffset = deltaDeg
+    renderAngle()
   }
 
   // Gentle Pokémon-starter auto-revolve when idle (pauses on hover, drag, focus, reduced motion, or open card)
   const stopAutoSpin = () => {
-    if (autoTimer !== undefined && win) {
-      win.clearInterval(autoTimer)
-      autoTimer = undefined
-    }
+    win?.clearInterval(autoTimer)
+    autoTimer = undefined
   }
 
   const syncAutoSpin = () => {
@@ -161,7 +156,7 @@ export function mount(ctx: EnhancementContext): EnhancementHandle | undefined {
     }, 3400)
   }
 
-  const gestureArea = stage.closest<HTMLElement>('#projects') ?? list.closest<HTMLElement>('#projects') ?? stage
+  const gestureArea = list.closest<HTMLElement>('#projects') ?? stage
   gestureArea.addEventListener('pointerenter', event => {
     if (event.pointerType === 'touch') return
     hovering = true

@@ -91,7 +91,7 @@ export function mount({ key, root, events }: EnhancementContext): EnhancementHan
   }
 
   const checkScrollExclusion = () => {
-    if (disposed || engine.getState().status === 'flying') return
+    if (engine.getState().status === 'flying') return
     const { bounds, obstacles, exclusions } = refreshLayout()
     const cur = engine.getState()
     if (overlapsHat(cur.x, cur.y, exclusions)) {
@@ -110,7 +110,7 @@ export function mount({ key, root, events }: EnhancementContext): EnhancementHan
   const scheduleWind = () => {
     window.clearTimeout(ambientTimer)
     ambientTimer = 0
-    if (disposed || isCompactOrTouch()) return
+    if (isCompactOrTouch()) return
     ambientTimer = window.setTimeout(() => {
       launchWithWind()
       scheduleWind()

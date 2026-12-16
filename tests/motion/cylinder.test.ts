@@ -40,6 +40,10 @@ test('M05-1− · empty, single-project and unsupported stages retain static con
   expect(mountFixture()).toBeUndefined()
   const { handle, list } = fixture()
   handle?.dispose?.()
+  const animations = list.getAnimations
+  Reflect.deleteProperty(list, 'getAnimations')
+  expect(mountFixture()).toBeUndefined()
+  list.getAnimations = animations
   for (const selector of ['h3', 'article']) {
     list.querySelector(selector)!.remove()
     expect(mountFixture()).toBeUndefined()
@@ -127,19 +131,220 @@ test('pauses auto-spin and marks stage offscreen via IntersectionObserver', () =
 
     callback?.([{ isIntersecting: false } as IntersectionObserverEntry], {} as IntersectionObserver)
     expect(stage.dataset.cylinderOffscreen).toBe('true')
+    cylinder.pauseAutoSpin(false)
+    callback?.([], {} as IntersectionObserver)
     vi.advanceTimersByTime(4000)
     expect(cylinder.getSelectedIndex()).toBe(0)
 
     callback?.([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver)
     expect(stage.dataset.cylinderOffscreen).toBeUndefined()
-    vi.advanceTimersByTime(3500)
+    vi.advanceTimersByTime(2000)
+    callback?.([{ isIntersecting: false }, { isIntersecting: true }] as IntersectionObserverEntry[], {} as IntersectionObserver)
+    vi.advanceTimersByTime(1500)
     expect(cylinder.getSelectedIndex()).toBe(1)
 
+    callback?.([{ isIntersecting: false } as IntersectionObserverEntry], {} as IntersectionObserver)
     handle?.dispose?.()
     expect(disconnect).toHaveBeenCalledTimes(1)
     expect(stage.dataset.cylinderOffscreen).toBeUndefined()
   } finally {
     vi.useRealTimers()
     vi.unstubAllGlobals()
+  }
+})
+
+test('selection events, preview reset, focus transfer and teardown', async () => {
+  const { list, handle, settle } = fixture()
+  const c = getProjectCylinder(list)!
+  const stage = document.querySelector<HTMLElement>('[data-cylinder-stage]')!
+  expect(stage.dataset.cylinderStage).toBe('')
+  expect(list.dataset.cylinder).toBe('')
+  expect(list.parentElement?.className).toBe('cylinder-perspective')
+  expect(stage.querySelector('output.sr-only[aria-live="polite"]')?.textContent).toBe(names[0])
+  const changes: unknown[] = []
+  stage.addEventListener('cylinder:selection-change', e => changes.push((e as CustomEvent).detail))
+  const buttons = list.querySelectorAll('button')
+  const focus = Array.from(buttons, b => vi.spyOn(b, 'focus'))
+  const angle = () => list.style.getPropertyValue('--cylinder-angle')
+  c.stepBy(0); c.stepBy(1.5)
+  c.setPreviewAngle(25)
+  expect(angle()).toBe('25deg')
+  c.rotateTo(0)
+  expect(angle()).toBe('0deg')
+  expect(changes).toEqual([])
+  c.stepBy(3)
+  expect(changes).toEqual([{ previousIndex: 0, nextIndex: 0, trigger: 'swipe', targetFace: 'front', transitionToken: 2 }])
+  expect(list.dataset.cylinderMoving).toBe('')
+  c.setPreviewAngle(null)
+  expect(list.dataset.cylinderMoving).toBe('')
+  c.setPreviewAngle(-14)
+  expect([angle(), list.dataset.cylinderMoving]).toEqual(['346deg', undefined])
+  c.setPreviewAngle(null)
+  expect(angle()).toBe('360deg')
+  c.rotateTo(1)
+  expect(focus[1]).not.toHaveBeenCalled()
+  expect(changes.at(-1)).toMatchObject({ trigger: 'api', targetFace: 'front' })
+  list.querySelectorAll('a')[1].focus()
+  c.rotateTo(2, { targetFace: 'back' })
+  expect(focus[2]).toHaveBeenCalledWith({ preventScroll: true })
+  expect(changes.at(-1)).toMatchObject({ targetFace: 'back' })
+  list.querySelectorAll('a')[2].focus()
+  buttons[0].addEventListener('focus', () => handle?.cancel?.('route'), { once: true })
+  c.rotateTo(0)
+  expect(c.getSelectedIndex()).toBe(2)
+  const article = list.querySelectorAll('article')[2]
+  document.body.append(article)
+  for (const [key, index] of [['ArrowRight', 0], ['ArrowLeft', 2]] as const) {
+    focus[index].mockClear()
+    expect(stage.dispatchEvent(new KeyboardEvent('keydown', { key, cancelable: true }))).toBe(false)
+    expect(focus[index]).toHaveBeenCalledWith({ preventScroll: true })
+    expect(changes.at(-1)).toMatchObject({ trigger: index ? 'previous' : 'next' })
+    expect(article.hasAttribute('inert')).toBe(false)
+  }
+  expect(stage.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', cancelable: true }))).toBe(true)
+  await settle()
+  const done = vi.fn()
+  c.rotateTo(1, { onSettled: done })
+  handle?.dispose?.()
+  stage.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }))
+  c.rotateTo(0)
+  await settle()
+  expect(done).not.toHaveBeenCalled()
+  expect([list.parentElement, angle(), list.dataset.cylinderMoving]).toEqual([document.body, '', undefined])
+  expect(list.children[0].getAttribute('style')).toBe('')
+  expect(c.getSelectedIndex()).toBe(1)
+  vi.unstubAllGlobals()
+})
+
+test('navigation cancels only on departure or hiding, and reduced motion skips animation', async () => {
+  const { list, handle, settle } = fixture()
+  const c = getProjectCylinder(list)!
+  const done = vi.fn()
+  for (const action of [
+    () => events.emit('island:change', { islandId: 'about' }),
+    () => events.emit('visibility:change', { hidden: true }),
+  ]) {
+    c.rotateTo(1, { onSettled: done })
+    action()
+    await settle()
+    expect(done).not.toHaveBeenCalled()
+    c.rotateTo(0)
+  }
+  c.rotateTo(1, { onSettled: done })
+  events.emit('island:change', { islandId: 'projects' })
+  events.emit('visibility:change', { hidden: false })
+  events.emit('motion:change', { reduced: false })
+  await Promise.resolve()
+  expect(done).not.toHaveBeenCalled()
+  await settle()
+  expect(done).toHaveBeenCalledOnce()
+  events.emit('motion:change', { reduced: true })
+  list.addEventListener('cylinder:selection-change', () => expect(list.dataset.cylinderMoving).toBeUndefined())
+  c.rotateTo(2)
+  handle?.dispose?.()
+  vi.unstubAllGlobals()
+})
+
+test('orbit respects hover, touch, preview, focus, map, visibility and manual timing', () => {
+  vi.useFakeTimers()
+  const { list, handle } = fixture()
+  const c = getProjectCylinder(list)!
+  const stage = document.querySelector<HTMLElement>('[data-cylinder-stage]')!
+  const pointer = (type: string, pointerType: string) => stage.dispatchEvent(Object.assign(new Event(type), { pointerType }))
+  const tick = (index: number, ms = 3400) => {
+    vi.advanceTimersByTime(ms)
+    expect(c.getSelectedIndex()).toBe(index)
+  }
+  try {
+    pointer('pointerenter', 'touch')
+    tick(1)
+    pointer('pointerenter', 'mouse')
+    tick(1)
+    pointer('pointerleave', 'touch')
+    c.pauseAutoSpin(false)
+    tick(1)
+    pointer('pointerleave', 'mouse')
+    tick(2)
+    c.pauseAutoSpin(true); tick(2)
+    c.pauseAutoSpin(false)
+    c.setPreviewAngle(0); tick(2)
+    c.setPreviewAngle(null)
+    document.documentElement.dataset.mapOpen = ''
+    tick(2)
+    delete document.documentElement.dataset.mapOpen
+    vi.spyOn(document, 'hidden', 'get').mockReturnValueOnce(true)
+    tick(2)
+    list.querySelector('button')!.focus()
+    tick(2)
+    list.querySelector('button')!.blur()
+    tick(2, 2000)
+    c.stepBy(1)
+    tick(0, 3399); tick(1, 1)
+    events.emit('motion:change', { reduced: true }); tick(1)
+    events.emit('motion:change', { reduced: false }); tick(2)
+    expect(vi.getTimerCount()).toBe(1)
+    handle?.dispose?.()
+    expect(vi.getTimerCount()).toBe(0)
+    c.pauseAutoSpin(false)
+    events.emit('motion:change', { reduced: false })
+    tick(2)
+  } finally {
+    delete document.documentElement.dataset.mapOpen
+    vi.restoreAllMocks(); vi.useRealTimers(); vi.unstubAllGlobals()
+  }
+})
+
+test('project section handles hover and missing triggers without losing selection', async () => {
+  vi.useFakeTimers()
+  const { list, handle, settle } = fixture()
+  handle?.dispose?.()
+  const section = document.createElement('section')
+  section.id = 'projects'
+  document.body.append(section)
+  section.append(list)
+  list.querySelectorAll('button').forEach(button => button.remove())
+  const active = mountFixture()
+  const c = getProjectCylinder(list)!
+  try {
+    section.dispatchEvent(Object.assign(new Event('pointerenter'), { pointerType: 'pen' }))
+    vi.advanceTimersByTime(3400)
+    expect(c.getSelectedIndex()).toBe(0)
+    list.querySelector('a')!.focus()
+    for (const key of ['ArrowRight', 'ArrowLeft']) list.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+    expect(c.getSelectedIndex()).toBe(0)
+    const done = vi.fn()
+    c.rotateTo(1, { onSettled: done })
+    events.emit('route:select', { islandId: 'about', source: 'map' })
+    await settle()
+    expect(done).not.toHaveBeenCalled()
+    const animations = vi.spyOn(list, 'getAnimations')
+    list.addEventListener('cylinder:selection-change', () => active?.cancel?.('route'), { once: true })
+    c.rotateTo(2)
+    expect(animations).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(3400)
+    expect(c.getSelectedIndex()).toBe(2)
+  } finally {
+    active?.dispose?.()
+    vi.useRealTimers(); vi.unstubAllGlobals()
+  }
+})
+
+test('the orbit keeps its cadence for API steps and stops listening after disposal', () => {
+  vi.useFakeTimers()
+  const { list, handle } = fixture()
+  const c = getProjectCylinder(list)!
+  const stage = document.querySelector<HTMLElement>('[data-cylinder-stage]')!
+  try {
+    vi.advanceTimersByTime(3000)
+    c.stepBy(1, 'api')
+    vi.advanceTimersByTime(400)
+    expect(c.getSelectedIndex()).toBe(2)
+    handle?.dispose?.()
+    const clear = vi.spyOn(window, 'clearInterval')
+    stage.dispatchEvent(new Event('pointerenter'))
+    events.emit('motion:change', { reduced: false })
+    expect(clear).not.toHaveBeenCalled()
+  } finally {
+    vi.restoreAllMocks(); vi.useRealTimers(); vi.unstubAllGlobals()
   }
 })
