@@ -104,36 +104,36 @@ export function createInkHintTracker(options?: InkHintTrackerOptions): InkHintTr
 
   const getSnapshot = (): InkHintSnapshot => ({
     dismissed,
-    active: !dismissed && attempt !== null,
-    activePosterId: !dismissed && attempt ? attempt.posterId : null,
+    active: attempt !== null,
+    activePosterId: attempt ? attempt.posterId : null,
     distancePx: attempt ? attempt.distancePx : 0,
-    durationMs: attempt ? Math.max(0, attempt.lastTimeMs - attempt.startedAtMs) : 0,
+    durationMs: attempt ? attempt.lastTimeMs - attempt.startedAtMs : 0,
     moveCount: attempt ? attempt.moveCount : 0,
     touchHoldCount,
   })
 
   const clearMatchingAttempt = (samplePosterId: string | undefined, posterId: string | null): void => {
-    if (attempt && (samplePosterId === undefined || attempt.posterId === posterId)) {
+    if (samplePosterId === undefined || attempt?.posterId === posterId) {
       attempt = null
     }
   }
 
   const recordMouse = (sample: InkHintSample, posterId: string | null): InkHintSnapshot => {
     if (sample.phase === 'up') {
-      if (attempt && attempt.mode === 'mouse' && attempt.posterId === posterId) {
+      if (attempt?.mode === 'mouse' && attempt.posterId === posterId) {
         attempt.lastTimeMs = Math.max(attempt.lastTimeMs, sample.timeMs)
       }
       return getSnapshot()
     }
 
-    if (!attempt || attempt.mode !== 'mouse' || attempt.posterId !== posterId) {
+    if (attempt?.mode !== 'mouse' || attempt.posterId !== posterId) {
       attempt = createAttempt('mouse', posterId, sample, sample.phase === 'move' ? 1 : 0)
       return getSnapshot()
     }
 
     if (sample.phase === 'move') {
       advanceAttemptMove(attempt, sample)
-      const elapsed = Math.max(0, attempt.lastTimeMs - attempt.startedAtMs)
+      const elapsed = attempt.lastTimeMs - attempt.startedAtMs
       if (
         meetsDragThreshold(
           attempt,
@@ -152,8 +152,6 @@ export function createInkHintTracker(options?: InkHintTrackerOptions): InkHintTr
     if (sample.phase === 'down') {
       attempt.lastX = sample.x
       attempt.lastY = sample.y
-      attempt.lastTimeMs = Math.max(attempt.lastTimeMs, sample.timeMs)
-      return getSnapshot()
     }
 
     attempt.lastTimeMs = Math.max(attempt.lastTimeMs, sample.timeMs)
@@ -169,12 +167,12 @@ export function createInkHintTracker(options?: InkHintTrackerOptions): InkHintTr
     }
 
     if (sample.phase === 'move') {
-      if (!attempt || attempt.mode !== 'touch' || attempt.posterId !== posterId) {
+      if (attempt?.mode !== 'touch' || attempt.posterId !== posterId) {
         attempt = createAttempt('touch', posterId, sample, 1)
         return getSnapshot()
       }
       advanceAttemptMove(attempt, sample)
-      const elapsed = Math.max(0, attempt.lastTimeMs - attempt.startedAtMs)
+      const elapsed = attempt.lastTimeMs - attempt.startedAtMs
       if (
         meetsDragThreshold(
           attempt,
@@ -191,8 +189,8 @@ export function createInkHintTracker(options?: InkHintTrackerOptions): InkHintTr
     }
 
     // phase === 'up'
-    if (attempt && attempt.mode === 'touch' && attempt.posterId === posterId) {
-      const elapsed = Math.max(0, Math.max(attempt.lastTimeMs, sample.timeMs) - attempt.startedAtMs)
+    if (attempt?.mode === 'touch' && attempt.posterId === posterId) {
+      const elapsed = Math.max(attempt.lastTimeMs, sample.timeMs) - attempt.startedAtMs
       if (
         meetsDragThreshold(
           attempt,
@@ -216,7 +214,6 @@ export function createInkHintTracker(options?: InkHintTrackerOptions): InkHintTr
     record(sample: InkHintSample): InkHintSnapshot {
       if (dismissed || sample.source === 'scroll') return getSnapshot()
 
-      const mode = sample.pointerType === 'touch' ? 'touch' : 'mouse'
       const posterId = sample.posterId ?? null
 
       if (sample.phase === 'leave' || sample.phase === 'cancel') {
@@ -233,7 +230,7 @@ export function createInkHintTracker(options?: InkHintTrackerOptions): InkHintTr
         return getSnapshot()
       }
 
-      return mode === 'touch' ? recordTouch(sample, posterId) : recordMouse(sample, posterId)
+      return sample.pointerType === 'touch' ? recordTouch(sample, posterId) : recordMouse(sample, posterId)
     },
     resetAttempt(): InkHintSnapshot {
       attempt = null

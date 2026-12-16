@@ -284,3 +284,89 @@ it('injects hint popups, resists accidental grazes, dismisses all posters on int
   disposeAgain()
   expect(document.querySelectorAll('.poster-ink-hint')).toHaveLength(0)
 })
+
+it('tracks monotonic mouse time and reanchors on down without counting a jump', () => {
+  const tracker = createInkHintTracker()
+  const sample = { pointerType: 'mouse', insidePortrait: true, posterId: 'a', x: 8, y: 12, timeMs: 100 }
+  const up = { ...sample, phase: 'up' as const, timeMs: 400 }
+  expect(tracker.record(up).active).toBe(false)
+  expect(tracker.record({ ...sample, phase: 'move' }).moveCount).toBe(1)
+  expect(tracker.record({ ...up, posterId: 'b' }).durationMs).toBe(0)
+  expect(tracker.record(up).durationMs).toBe(300)
+  expect(tracker.record({ ...sample, phase: 'enter', timeMs: 450 }).durationMs).toBe(350)
+  expect(tracker.record({ ...sample, phase: 'down', x: 20, y: 25, timeMs: 500 }).durationMs).toBe(400)
+  expect(tracker.record({ ...sample, phase: 'move', x: 23, y: 29 })).toMatchObject({
+    durationMs: 400, distancePx: 5, moveCount: 2,
+  })
+  const before = tracker.getSnapshot()
+  for (const key of ['x','y','timeMs']) {
+    expect(tracker.record({ ...sample, phase: 'move', [key]: NaN })).toEqual(before)
+  }
+  expect(tracker.record({ ...sample, phase: 'cancel', posterId: 'b' })).toEqual(before)
+  expect(tracker.record({ ...sample, phase: 'leave', posterId: undefined }).active).toBe(false)
+})
+
+it('accepts exact drag thresholds including delayed touch release', () => {
+  for (const pointerType of ['touch', 'mouse']) {
+    const tracker = createInkHintTracker()
+    const sample = { pointerType, insidePortrait: true, x: 0, y: 0, timeMs: 10 }
+    tracker.record({ ...sample, phase: 'down' })
+    const touch = pointerType === 'touch'
+    const moves = touch ? 4 : 6
+    for (let i = 1; i <= moves; i++) {
+      tracker.record({ ...sample, phase: 'move', x: i * 20 - (touch ? 5 : 10), timeMs: touch ? 359 : 460 })
+    }
+    if (touch) {
+      expect(tracker.isDismissed()).toBe(false)
+      tracker.record({ ...sample, phase: 'up', timeMs: 360 })
+    }
+    expect(tracker.isDismissed()).toBe(true)
+    expect(tracker.record({ ...sample, phase: 'down' }).active).toBe(false)
+  }
+})
+
+it('isolates touch attempts across modes, posters and stale releases', () => {
+  const tracker = createInkHintTracker()
+  const sample = { pointerType: 'touch', insidePortrait: true, posterId: 'a', x: 5, y: 6, timeMs: 10 }
+  const move = { ...sample, phase: 'move' as const }
+  const up = { ...sample, phase: 'up' as const, timeMs: 310 }
+  expect(tracker.record(up).touchHoldCount).toBe(0)
+  tracker.record({ ...move, pointerType: 'mouse' })
+  expect(tracker.record(up).active).toBe(true)
+  expect(tracker.record({ ...move, x: 10 }).distancePx).toBe(0)
+  expect(tracker.record({ ...move, posterId: 'b' })).toMatchObject({ activePosterId: 'b', moveCount: 1, distancePx: 0 })
+  expect(tracker.record(up).active).toBe(true)
+  tracker.record({ ...sample, phase: 'down' })
+  tracker.record({ ...move, timeMs: 310 })
+  expect(tracker.record({ ...up, pointerType: 'mouse', timeMs: 500 }).durationMs).toBe(300)
+  expect(tracker.record({ ...up, timeMs: 100 }).touchHoldCount).toBe(1)
+  expect(tracker.record(move).moveCount).toBe(1)
+  expect(tracker.record({ ...move, pointerType: 'mouse', x: 80 }).distancePx).toBe(0)
+  expect(tracker.record({ ...move, insidePortrait: false }).active).toBe(false)
+})
+
+it('ignores invalid starting coordinates and preserves the anchor on repeated entry', () => {
+  const tracker = createInkHintTracker()
+  const sample = { pointerType: 'mouse', insidePortrait: true, x: 5, y: 10, timeMs: 500 }
+  for (const key of ['x', 'y', 'timeMs']) {
+    expect(tracker.record({ ...sample, phase: 'down', [key]: Infinity }).active).toBe(false)
+  }
+  tracker.record({ ...sample, phase: 'enter' })
+  tracker.record({ ...sample, phase: 'enter', x: 99, y: 99 })
+  for (let i = 1; i <= 6; i++) {
+    expect(tracker.record({ ...sample, phase: 'move', x: 5 + i * 20 })).toMatchObject({
+      distancePx: i * 20, dismissed: false,
+    })
+  }
+})
+
+it('ignores touch entry during a drag and measures holds relative to the first movement', () => {
+  const tracker = createInkHintTracker()
+  const sample = { pointerType: 'touch', insidePortrait: true, x: 5, y: 10, timeMs: 500 }
+  const started = tracker.record({ ...sample, phase: 'move' })
+  expect(tracker.record({ ...sample, phase: 'enter', timeMs: 900 })).toEqual(started)
+  expect(tracker.record({ ...sample, phase: 'move', x: 10 }).moveCount).toBe(2)
+  expect(tracker.record({ ...sample, phase: 'up', timeMs: 799 })).toMatchObject({
+    active: false, touchHoldCount: 0,
+  })
+})

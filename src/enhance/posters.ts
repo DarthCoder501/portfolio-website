@@ -3,13 +3,10 @@ import {
   createInkHintTracker,
   INK_HINT_STORAGE_KEY,
   type InkHintPhase,
-  type InkHintSampleSource,
   type InkHintSnapshot,
 } from '../motion/ink'
 import { getReducedMotionQuery } from '../motion/preferences'
 import '../styles/ink.css'
-
-const SVG_NS = 'http://www.w3.org/2000/svg'
 
 interface FluidDrop {
   x: number
@@ -18,20 +15,30 @@ interface FluidDrop {
   vy: number
   radius: number
   maxRadius: number
-  life: number
+  lifeUnits: number
+}
+
+function getDrawingContext(canvas: HTMLCanvasElement) {
+  try {
+    return canvas.getContext('2d')
+  } catch {
+    // Leave the sketch in place when canvas is unavailable.
+  }
+  return null
 }
 
 function readHintDismissed(): boolean {
   try {
-    return globalThis.sessionStorage?.getItem(INK_HINT_STORAGE_KEY) === '1'
+    return globalThis.sessionStorage.getItem(INK_HINT_STORAGE_KEY) === '1'
   } catch {
-    return false
+    // Storage may be unavailable in private browsing.
   }
+  return false
 }
 
 function persistHintDismissed(): void {
   try {
-    globalThis.sessionStorage?.setItem(INK_HINT_STORAGE_KEY, '1')
+    globalThis.sessionStorage.setItem(INK_HINT_STORAGE_KEY, '1')
   } catch {
     /* ignore unavailable sessionStorage */
   }
@@ -42,7 +49,7 @@ function createSvgElement<K extends keyof SVGElementTagNameMap>(
   tag: K,
   attrs: Record<string, string>,
 ): SVGElementTagNameMap[K] {
-  const el = doc.createElementNS(SVG_NS, tag)
+  const el = doc.createElementNS('http://www.w3.org/2000/svg', tag)
   for (const [key, value] of Object.entries(attrs)) {
     el.setAttribute(key, value)
   }
@@ -118,12 +125,14 @@ function createInkHintElement(doc: Document, dismissed: boolean): HTMLDivElement
  * pointerdown anywhere across the portrait frame.
  */
 export function mountPosters(root: Document, events: VoyageEventBus) {
+  // Include the closing point so the final segment meets the first one.
+  const outlineAngles = Array.from({ length: 29 }, (_, step) => (step / 28) * Math.PI * 2)
   const preference = matchMedia(getReducedMotionQuery())
   const listeners = new AbortController()
   const options = { signal: listeners.signal }
   const cleanups: Array<() => void> = []
   const resetReveals: Array<() => void> = []
-  const reveals = new Map<Element, (x: number, y: number, source?: InkHintSampleSource) => void>()
+  const reveals = new Map<Element, (x: number, y: number) => void>()
   const hintEntries: Array<{ readonly id: string; readonly el: HTMLElement }> = []
   let persistedDismissed = readHintDismissed()
   const hintTracker = createInkHintTracker({ initialDismissed: persistedDismissed })
@@ -132,7 +141,7 @@ export function mountPosters(root: Document, events: VoyageEventBus) {
   let scrollFrame = 0
 
   const isReducedMotion = () =>
-    preference.matches || root.documentElement?.dataset.motion === 'reduced'
+    preference.matches || root.documentElement.dataset.motion === 'reduced'
 
   const syncHintUi = (snapshot: InkHintSnapshot) => {
     if (snapshot.dismissed) {
@@ -148,8 +157,7 @@ export function mountPosters(root: Document, events: VoyageEventBus) {
     }
 
     for (const { id, el } of hintEntries) {
-      el.dataset.posterInkHint = 'visible'
-      if (snapshot.active && snapshot.activePosterId === id) {
+      if (snapshot.activePosterId === id) {
         el.dataset.posterInkHintActive = ''
       } else {
         delete el.dataset.posterInkHintActive
@@ -174,8 +182,7 @@ export function mountPosters(root: Document, events: VoyageEventBus) {
     canvas.className = 'liquid-reveal-canvas'
     canvas.setAttribute('aria-hidden', 'true')
 
-    let ctx: CanvasRenderingContext2D | null = null
-    try { ctx = canvas.getContext('2d') } catch { ctx = null }
+    const ctx = getDrawingContext(canvas)
     if (ctx) {
       portrait.append(canvas)
       portrait.dataset.ink = 'liquid'
@@ -207,24 +214,17 @@ export function mountPosters(root: Document, events: VoyageEventBus) {
       )
     }
 
-    const recordHintPointer = (
-      phase: InkHintPhase,
-      event: { readonly pointerType?: string; readonly clientX?: number; readonly clientY?: number },
-      source: InkHintSampleSource = 'pointer',
-    ) => {
+    const recordHintPointer = (event: PointerEvent) => {
       if (isReducedMotion()) return
-      const x = typeof event.clientX === 'number' ? event.clientX : 0
-      const y = typeof event.clientY === 'number' ? event.clientY : 0
-      const insidePortrait =
-        phase === 'leave' || phase === 'cancel' ? false : isInsidePortrait(x, y)
+      const { clientX: x, clientY: y } = event
+      const insidePortrait = isInsidePortrait(x, y)
       const snapshot = hintTracker.record({
-        phase,
-        pointerType: event.pointerType || 'mouse',
+        phase: event.type.slice('pointer'.length) as InkHintPhase,
+        pointerType: event.pointerType,
         x,
         y,
         timeMs: performance.now(),
         insidePortrait,
-        source,
         posterId,
       })
       syncHintUi(snapshot)
@@ -233,10 +233,8 @@ export function mountPosters(root: Document, events: VoyageEventBus) {
     const clear = () => {
       pointerActive = false
       drops.length = 0
-      if (rafId !== null) {
-        cancelAnimationFrame(rafId)
-        rafId = null
-      }
+      if (rafId !== null) cancelAnimationFrame(rafId)
+      rafId = null
       delete portrait.dataset.inkPointer
       portrait.style.removeProperty('--ink-x')
       portrait.style.removeProperty('--ink-y')
@@ -244,7 +242,6 @@ export function mountPosters(root: Document, events: VoyageEventBus) {
     }
 
     const syncCanvasSize = () => {
-      if (!ctx) return
       const dpr = Math.min(2, window.devicePixelRatio || 1)
       const w = Math.max(1, Math.round(portrait.clientWidth * dpr))
       const h = Math.max(1, Math.round(portrait.clientHeight * dpr))
@@ -254,11 +251,7 @@ export function mountPosters(root: Document, events: VoyageEventBus) {
       }
     }
 
-    const drawFluid = () => {
-      if (!ctx) {
-        rafId = null
-        return
-      }
+    const drawFluid = (ctx: CanvasRenderingContext2D) => {
       if (!color.complete || !color.naturalWidth) {
         rafId = null
         return
@@ -278,9 +271,10 @@ export function mountPosters(root: Document, events: VoyageEventBus) {
         d.y += d.vy
         d.vx *= 0.92
         d.vy *= 0.92
-        d.life -= pointerActive ? 0.014 : 0.036
-        d.radius = d.maxRadius * Math.sin(Math.min(1, Math.max(0, d.life)) * Math.PI * 0.72)
-        if (d.life <= 0.02) drops.splice(i, 1)
+        // Thousandths keep the fade cutoff exact across mixed hover and exit frames.
+        d.lifeUnits -= pointerActive ? 14 : 36
+        d.radius = d.maxRadius * Math.sin((d.lifeUnits / 1000) * Math.PI * 0.72)
+        if (d.lifeUnits <= 20) drops.splice(i, 1)
       }
 
       ctx.clearRect(0, 0, w, h)
@@ -298,8 +292,7 @@ export function mountPosters(root: Document, events: VoyageEventBus) {
         const cy = smoothY * scaleY
         const baseR = Math.min(w, h) * 0.38
         ctx.beginPath()
-        for (let step = 0; step <= 28; step++) {
-          const angle = (step / 28) * Math.PI * 2
+        for (const [step, angle] of outlineAngles.entries()) {
           const wobble = 1 + 0.13 * Math.sin(angle * 3 + now) + 0.08 * Math.cos(angle * 5 - now * 1.3)
           const px = cx + Math.cos(angle) * baseR * wobble
           const py = cy + Math.sin(angle) * baseR * wobble
@@ -323,11 +316,11 @@ export function mountPosters(root: Document, events: VoyageEventBus) {
       ctx.drawImage(color, 0, 0, w, h)
       ctx.restore()
 
-      rafId = requestAnimationFrame(drawFluid)
+      rafId = requestAnimationFrame(() => drawFluid(ctx))
     }
 
     const startFluid = () => {
-      if (ctx && rafId === null) rafId = requestAnimationFrame(drawFluid)
+      if (ctx && rafId === null) rafId = requestAnimationFrame(() => drawFluid(ctx))
     }
 
     const spawnAt = (clientX: number, clientY: number, burst = false) => {
@@ -353,41 +346,39 @@ export function mountPosters(root: Document, events: VoyageEventBus) {
       pointerActive = true
 
       const count = burst ? 6 : 2
-      for (let i = 0; i < count; i++) {
+      const spawned = Array.from({ length: count }, () => {
         const angle = Math.random() * Math.PI * 2
         const spread = burst ? 1.5 + Math.random() * 2.2 : 0.35 + Math.random() * 0.85
-        drops.push({
+        return {
           x: localX + (Math.random() - 0.5) * 12,
           y: localY + (Math.random() - 0.5) * 12,
           vx: dx * 0.14 + Math.cos(angle) * spread,
           vy: dy * 0.14 + Math.sin(angle) * spread,
           radius: 14,
           maxRadius: burst ? 42 + Math.random() * 26 : 28 + Math.random() * 20,
-          life: 1,
-        })
-      }
-      if (drops.length > 42) drops.splice(0, drops.length - 42)
+          lifeUnits: 1000,
+        }
+      })
+      drops.push(...spawned)
+      drops.splice(0, drops.length - 42)
       startFluid()
     }
 
     color.addEventListener('load', () => { if (pointerActive) startFluid() }, options)
-    reveals.set(sheet, (x, y, source = 'scroll') => {
-      spawnAt(x, y, true)
-      recordHintPointer('enter', { pointerType: 'mouse', clientX: x, clientY: y }, source)
-    })
+    reveals.set(sheet, (x, y) => spawnAt(x, y, true))
     sheet.addEventListener('pointerenter', (event: PointerEvent) => {
       if (event.pointerType !== 'touch') {
         spawnAt(event.clientX, event.clientY, true)
-        recordHintPointer('enter', event)
+        recordHintPointer(event)
       }
     }, options)
     sheet.addEventListener('pointermove', (event: PointerEvent) => {
       spawnAt(event.clientX, event.clientY)
-      recordHintPointer('move', event)
+      recordHintPointer(event)
     }, options)
     sheet.addEventListener('pointerdown', (event: PointerEvent) => {
       spawnAt(event.clientX, event.clientY, true)
-      recordHintPointer('down', event)
+      recordHintPointer(event)
     }, options)
 
     const leave = () => {
@@ -396,15 +387,15 @@ export function mountPosters(root: Document, events: VoyageEventBus) {
       startFluid()
     }
     sheet.addEventListener('pointerleave', (event: Event) => {
-      recordHintPointer('leave', event as PointerEvent)
+      recordHintPointer(event as PointerEvent)
       leave()
     }, options)
     sheet.addEventListener('pointercancel', (event: Event) => {
-      recordHintPointer('cancel', event as PointerEvent)
+      recordHintPointer(event as PointerEvent)
       leave()
     }, options)
     sheet.addEventListener('pointerup', (event: PointerEvent) => {
-      recordHintPointer('up', event)
+      recordHintPointer(event)
       if (event.pointerType === 'touch') leave()
     }, options)
     root.addEventListener('voyage:progress', () => {
@@ -443,7 +434,7 @@ export function mountPosters(root: Document, events: VoyageEventBus) {
       const sheet = root.elementFromPoint(clientX, clientY)?.closest('.wanted-sheet') ?? null
       if (sheet && sheet !== hoveredSheet) {
         syncHintUi(hintTracker.resetAttempt())
-        reveals.get(sheet)?.(clientX, clientY, 'scroll')
+        reveals.get(sheet)?.(clientX, clientY)
       }
       hoveredSheet = sheet
     })
