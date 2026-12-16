@@ -277,16 +277,23 @@ main:not([data-voyage-flythrough]) .poster-stage-pair {
 }
 
 @media (max-width: 48rem) {
+  [data-board='posters'] {
+    gap: 1.75rem;
+  }
   .poster-stage-pair,
   main:not([data-voyage-flythrough]) .poster-stage-pair {
     grid-template-columns: 1fr;
     justify-items: center;
     gap: 0.85rem;
   }
+  .poster-stage-pair > * {
+    min-inline-size: 0;
+  }
   .wanted-sheet {
-    inline-size: min(17.5rem, 84vw);
+    inline-size: min(19rem, 100%);
   }
   .poster-dossier {
     inline-size: 100%;
+    overflow-wrap: anywhere;
   }
 }

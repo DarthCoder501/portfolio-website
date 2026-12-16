@@ -73,8 +73,33 @@ export function mount({ root, events }: EnhancementContext) {
   link.addEventListener('pointerenter', resetDescription)
   nav.after(link)
 
+  const navLinks = [...nav.querySelectorAll<HTMLAnchorElement>('a[href^="#"]')]
+  const navList = nav.querySelector<HTMLElement>('ul')
+
   let current: IslandId | undefined
   let flythroughDriven = false
+  let scrollFrame = 0
+  let scrollPending = false
+
+  function syncNavCurrent(id: IslandId) {
+    let activeLink: HTMLAnchorElement | undefined
+    for (const item of navLinks) {
+      if (item.getAttribute('href') === `#${id}`) {
+        item.setAttribute('aria-current', 'location')
+        activeLink = item
+      } else {
+        item.removeAttribute('aria-current')
+      }
+    }
+    if (activeLink && navList && navList.scrollWidth > navList.clientWidth) {
+      const targetLeft = activeLink.offsetLeft - (navList.clientWidth - activeLink.offsetWidth) / 2
+      try {
+        navList.scrollTo({ left: Math.max(0, targetLeft), behavior: 'auto' })
+      } catch {
+        // Ignore jsdom or browsers without ScrollToOptions support
+      }
+    }
+  }
 
   function applyState(
     id: IslandId,
@@ -89,6 +114,7 @@ export function mount({ root, events }: EnhancementContext) {
     const stop = routeById.get(id)!
     const nextStop = getNextRouteStop(id)
     link.dataset.island = id
+    if (!flythroughDriven) syncNavCurrent(id)
 
     const bearing = options ? options.bearing : state.degrees
     const nextIsland = options ? options.nextIslandLabel : (nextStop?.loreLabel ?? null)
@@ -126,6 +152,22 @@ export function mount({ root, events }: EnhancementContext) {
     events.emit('island:change', { islandId: id })
   }
 
+  function onScroll() {
+    if (flythroughDriven) return
+    if (scrollFrame !== 0) {
+      scrollPending = true
+      return
+    }
+    updateFromScroll()
+    scrollFrame = window.requestAnimationFrame(() => {
+      scrollFrame = 0
+      if (scrollPending) {
+        scrollPending = false
+        updateFromScroll()
+      }
+    })
+  }
+
   const onVoyageProgress = (event: Event) => {
     const { islandId, islandLabel, nextIslandLabel, direction, bearing } = (event as CustomEvent<VoyageProgressDetail>).detail
     flythroughDriven = true
@@ -133,18 +175,30 @@ export function mount({ root, events }: EnhancementContext) {
     applyState(islandId, { islandLabel, nextIslandLabel, direction, bearing })
   }
 
+  const onFlythroughStop = () => {
+    flythroughDriven = false
+    current = undefined
+    updateFromScroll()
+  }
+
   const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(updateFromScroll)
   observer?.observe(doc.body)
   doc.addEventListener('voyage:progress', onVoyageProgress)
-  window.addEventListener('scroll', updateFromScroll, { passive: true })
+  doc.addEventListener('voyage:flythrough-stop', onFlythroughStop)
+  window.addEventListener('scroll', onScroll, { passive: true })
   window.addEventListener('resize', updateFromScroll)
   updateFromScroll()
 
   return {
     dispose() {
       observer?.disconnect()
+      if (scrollFrame !== 0) {
+        window.cancelAnimationFrame(scrollFrame)
+        scrollFrame = 0
+      }
       doc.removeEventListener('voyage:progress', onVoyageProgress)
-      window.removeEventListener('scroll', updateFromScroll)
+      doc.removeEventListener('voyage:flythrough-stop', onFlythroughStop)
+      window.removeEventListener('scroll', onScroll)
       window.removeEventListener('resize', updateFromScroll)
       link.remove()
       if (!originalId) nav.removeAttribute('id')

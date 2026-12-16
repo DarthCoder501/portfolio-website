@@ -127,7 +127,9 @@ function createInkHintElement(doc: Document, dismissed: boolean): HTMLDivElement
 export function mountPosters(root: Document, events: VoyageEventBus) {
   // Include the closing point so the final segment meets the first one.
   const outlineAngles = Array.from({ length: 29 }, (_, step) => (step / 28) * Math.PI * 2)
-  const preference = matchMedia(getReducedMotionQuery())
+  // Keep the live media query when available; older browsers get an empty fallback.
+  const preference: Partial<MediaQueryList> = Object(globalThis.matchMedia?.(getReducedMotionQuery()))
+  const isNarrowViewport = () => window.innerWidth <= 640
   const listeners = new AbortController()
   const options = { signal: listeners.signal }
   const cleanups: Array<() => void> = []
@@ -242,7 +244,7 @@ export function mountPosters(root: Document, events: VoyageEventBus) {
     }
 
     const syncCanvasSize = () => {
-      const dpr = Math.min(2, window.devicePixelRatio || 1)
+      const dpr = Math.min(isNarrowViewport() ? 1.5 : 2, window.devicePixelRatio || 1)
       const w = Math.max(1, Math.round(portrait.clientWidth * dpr))
       const h = Math.max(1, Math.round(portrait.clientHeight * dpr))
       if (canvas.width !== w || canvas.height !== h) {
@@ -360,7 +362,8 @@ export function mountPosters(root: Document, events: VoyageEventBus) {
         }
       })
       drops.push(...spawned)
-      drops.splice(0, drops.length - 42)
+      const maxDrops = isNarrowViewport() ? 18 : 42
+      drops.splice(0, drops.length - maxDrops)
       startFluid()
     }
 

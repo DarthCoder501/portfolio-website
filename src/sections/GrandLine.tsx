@@ -28,7 +28,6 @@ export function GrandLine({ stop }: { readonly stop: RouteStop }) {
               className="fruit-orb-trigger"
               data-fruit-trigger={record.id}
               aria-expanded="false"
-              aria-label={`Choose ${record.title} — ${fruit.name}`}
             >
               <DevilFruit3D id={record.id} />
               <span className="fruit-orb-title">{record.title}</span>

@@ -10,7 +10,7 @@ export const sessionPromise = mountEnhancements(document, undefined, { events })
   await Promise.allSettled([
     departure,
     import('./enhance/posters').then(({ mountPosters }) => mountPosters(document, session.events)),
-    import('./enhance/flythrough').then(({ mountFlythrough }) => mountFlythrough(document, session.events)),
+    import('./enhance/responsive-voyage').then(({ mountFlythrough }) => mountFlythrough(document, session.events)),
     import('./enhance/about').then(({ mountAbout }) => mountAbout(document, session.events)),
     import('./enhance/boundaries').then(({ mountBoundaries }) => mountBoundaries(document, session.events)),
   ])
