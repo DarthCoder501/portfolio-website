@@ -127,7 +127,8 @@ function createInkHintElement(doc: Document, dismissed: boolean): HTMLDivElement
 export function mountPosters(root: Document, events: VoyageEventBus) {
   // Include the closing point so the final segment meets the first one.
   const outlineAngles = Array.from({ length: 29 }, (_, step) => (step / 28) * Math.PI * 2)
-  const preference = globalThis.matchMedia?.(getReducedMotionQuery())
+  // Keep the live media query when available; older browsers get an empty fallback.
+  const preference: Partial<MediaQueryList> = Object(globalThis.matchMedia?.(getReducedMotionQuery()))
   const isNarrowViewport = () => window.innerWidth <= 640
   const listeners = new AbortController()
   const options = { signal: listeners.signal }
@@ -142,7 +143,7 @@ export function mountPosters(root: Document, events: VoyageEventBus) {
   let scrollFrame = 0
 
   const isReducedMotion = () =>
-    preference?.matches || root.documentElement.dataset.motion === 'reduced'
+    preference.matches || root.documentElement.dataset.motion === 'reduced'
 
   const syncHintUi = (snapshot: InkHintSnapshot) => {
     if (snapshot.dismissed) {
@@ -325,7 +326,7 @@ export function mountPosters(root: Document, events: VoyageEventBus) {
     }
 
     const spawnAt = (clientX: number, clientY: number, burst = false) => {
-      if (preference?.matches) return
+      if (preference.matches) return
       const rect = portrait.getBoundingClientRect()
       if (rect.width === 0 || rect.height === 0) return
       const x = Math.min(0.9, Math.max(0.1, (clientX - rect.left) / rect.width))
