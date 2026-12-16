@@ -1,4 +1,5 @@
-const NAUTICAL_DIVIDER_SVG = `
+function nauticalDividerSvg() {
+  return `
   <svg class="rm-plaque-divider" viewBox="0 0 260 18" width="260" height="18" aria-hidden="true">
     <g fill="none" stroke="#8b6d46" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
       <path d="M4 9 H104 M156 9 H256" stroke-dasharray="6 5" />
@@ -7,8 +8,10 @@ const NAUTICAL_DIVIDER_SVG = `
     </g>
   </svg>
 `
+}
 
-const REVERSE_MOUNTAIN_SVG = `
+function reverseMountainSvg() {
+  return `
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 480" class="rm-svg rm-svg--ascent" aria-hidden="true">
     <defs>
       <radialGradient id="rm-ascent-sky-glow" cx="50%" cy="22%" r="48%">
@@ -135,8 +138,10 @@ const REVERSE_MOUNTAIN_SVG = `
     </g>
   </svg>
 `
+}
 
-const LABOON_WELCOME_SVG = `
+function laboonWelcomeSvg() {
+  return `
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 480" class="rm-svg rm-svg--laboon" aria-hidden="true">
     <defs>
       <linearGradient id="rm-laboon-water" x1="50%" y1="0%" x2="50%" y2="100%">
@@ -322,6 +327,7 @@ const LABOON_WELCOME_SVG = `
     </g>
   </svg>
 `
+}
 
 function buildPlaque(
   doc: Document,
@@ -349,7 +355,7 @@ function buildPlaque(
   const dividerWrap = doc.createElement('div')
   dividerWrap.className = 'rm-plaque-divider-wrap'
   dividerWrap.setAttribute('aria-hidden', 'true')
-  dividerWrap.innerHTML = NAUTICAL_DIVIDER_SVG
+  dividerWrap.innerHTML = nauticalDividerSvg()
 
   const copy = doc.createElement('p')
   copy.className = 'rm-plaque-copy'
@@ -378,7 +384,7 @@ export function buildReverseMountainStage(doc: Document): HTMLElement {
   const scene = doc.createElement('div')
   scene.className = 'rm-scene rm-scene--ascent'
   scene.setAttribute('aria-hidden', 'true')
-  scene.innerHTML = REVERSE_MOUNTAIN_SVG
+  scene.innerHTML = reverseMountainSvg()
 
   const anchor = doc.createElement('div')
   anchor.className = 'rm-ship-anchor rm-ship-anchor--ascent'
@@ -421,7 +427,7 @@ export function buildLaboonWelcomeStage(doc: Document): HTMLElement {
   const scene = doc.createElement('div')
   scene.className = 'rm-scene rm-scene--laboon'
   scene.setAttribute('aria-hidden', 'true')
-  scene.innerHTML = LABOON_WELCOME_SVG
+  scene.innerHTML = laboonWelcomeSvg()
 
   const anchor = doc.createElement('div')
   anchor.className = 'rm-ship-anchor rm-ship-anchor--laboon'

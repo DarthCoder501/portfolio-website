@@ -55,9 +55,9 @@ export function directionBearing(direction: ScrollDirection | null): number | nu
 
 /** Map scroll offset inside a runway of `span` pixels to [0, count - 1] continuous 3D depth. */
 export function flythroughDepth(scrolled: number, span: number, count: number): number {
-  if (count <= 1 || !Number.isFinite(scrolled) || !Number.isFinite(span) || span <= 0) return 0
+  if (!Number.isFinite(scrolled) || !Number.isFinite(span) || span <= 0) return 0
   const progress = Math.min(1, Math.max(0, scrolled / span))
-  return progress * (count - 1)
+  return progress * Math.max(0, count - 1)
 }
 
 /** Map a target stage slot index back to scroll offset pixels within `span`. */
@@ -105,21 +105,16 @@ export function computeShipPose(
   }
 
   const clampedDepth = Math.min(count - 1, Math.max(0, Number.isFinite(depth) ? depth : 0))
-  const lowerIdx = Math.min(count - 1, Math.max(0, Math.floor(clampedDepth)))
+  const lowerIdx = Math.floor(clampedDepth)
   const upperIdx = Math.min(count - 1, lowerIdx + 1)
-  const frac = clamp01(clampedDepth - lowerIdx)
+  const frac = clampedDepth - lowerIdx
   const from = stages[lowerIdx]
   const to = stages[upperIdx]
-  const safeHeight = Math.max(320, Number.isFinite(viewportHeight) && viewportHeight > 0 ? viewportHeight : 768)
+  const safeHeight = Number.isFinite(viewportHeight) && viewportHeight > 0 ? viewportHeight : 768
   const headerClearPct = Math.min(26, (92 / safeHeight) * 100)
 
-  if (lowerIdx === upperIdx) {
-    if (from.stageKind === 'reverse-mountain-ascent') {
-      return { xExpr: `${fromDock.x.toFixed(1)}px`, yPct: fromDock.yPct, tiltDeg: -26, scale: 1.04, onMountain: true }
-    }
-    if (from.stageKind === 'reverse-mountain-laboon') {
-      return { xExpr: `${fromDock.x.toFixed(1)}px`, yPct: fromDock.yPct, tiltDeg: 0, scale: 1.04, onMountain: true }
-    }
+  if (lowerIdx === upperIdx && from.stageKind === 'reverse-mountain-ascent') {
+    return { xExpr: `${fromDock.x.toFixed(1)}px`, yPct: fromDock.yPct, tiltDeg: -26, scale: 1.04, onMountain: true }
   }
 
   // Case 1: Entering and climbing Reverse Mountain's upward canal.
@@ -127,7 +122,7 @@ export function computeShipPose(
     const eased = smoothstep(frac)
     const shipX = fromDock.x * (1 - eased) + toDock.x * eased
     const yPct = fromDock.yPct * (1 - eased) + toDock.yPct * eased
-    const tiltDeg = -26 * smoothstep(clamp01(frac / 0.85))
+    const tiltDeg = -26 * smoothstep(frac / 0.85)
     const scale = 1 + 0.04 * eased
     return {
       xExpr: `${shipX.toFixed(1)}px`,
@@ -144,26 +139,15 @@ export function computeShipPose(
     const shipX = fromDock.x * (1 - easedX) + toDock.x * easedX
     const crestY = Math.max(headerClearPct + 6, Math.min(fromDock.yPct, toDock.yPct) - 22)
 
-    let yPct: number
-    if (frac <= 0.35) {
-      const u = frac / 0.35
-      yPct = fromDock.yPct + (crestY - fromDock.yPct) * Math.sin((u * Math.PI) / 2)
-    } else {
-      const u = (frac - 0.35) / 0.65
-      yPct = crestY + (toDock.yPct - crestY) * smoothstep(u)
-    }
-
-    let tiltDeg: number
-    if (frac <= 0.35) {
-      const u = frac / 0.35
-      tiltDeg = -26 * (1 - smoothstep(u))
-    } else if (frac <= 0.65) {
-      const u = (frac - 0.35) / 0.3
-      tiltDeg = 25 * Math.sin((u * Math.PI) / 2)
-    } else {
-      const u = (frac - 0.65) / 0.35
-      tiltDeg = 25 * (1 - smoothstep(u))
-    }
+    // Clamp each phase at its endpoints so adjacent curves meet at the crest and plunge.
+    const climb = Math.min(1, frac / 0.35)
+    const descent = smoothstep((frac - 0.35) / 0.65)
+    const yPct = fromDock.yPct + (crestY - fromDock.yPct) * Math.sin((climb * Math.PI) / 2)
+      + (toDock.yPct - crestY) * descent
+    const plunge = clamp01((frac - 0.35) / 0.3)
+    const recovery = smoothstep((frac - 0.65) / 0.35)
+    const tiltDeg = -26 * (1 - smoothstep(climb))
+      + 25 * Math.sin((plunge * Math.PI) / 2) * (1 - recovery)
 
     const arc = Math.sin(frac * Math.PI)
     const scale = 1.04 + 0.05 * arc
@@ -181,7 +165,7 @@ export function computeShipPose(
     const eased = smoothstep(frac)
     const shipX = fromDock.x * (1 - eased) + toDock.x * eased
     const yPct = fromDock.yPct * (1 - eased) + toDock.yPct * eased + Math.sin(frac * Math.PI) * 3
-    const scale = 1.04 * (1 - eased) + 1.0 * eased
+    const scale = 1.04 * (1 - eased) + eased
     return {
       xExpr: `${shipX.toFixed(1)}px`,
       yPct,
