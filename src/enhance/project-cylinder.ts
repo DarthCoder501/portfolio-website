@@ -53,11 +53,13 @@ export function mount(ctx: EnhancementContext): EnhancementHandle | undefined {
   let pending: (() => void) | undefined
   let hovering = false
   let externalPause = false
+  let offscreen = false
   let autoTimer: number | undefined
 
+  const renderAngle = () => list.style.setProperty('--cylinder-angle', `${selection.angle + (previewOffset ?? 0)}deg`)
   const render = () => {
-    const { index, angle } = selection
-    list.style.setProperty('--cylinder-angle', `${angle + (previewOffset ?? 0)}deg`)
+    const { index } = selection
+    renderAngle()
     panels.forEach((panel, i) => {
       const isActive = i === index
       panel.dataset.cylinderRole = isActive ? 'active' : 'side'
@@ -88,7 +90,7 @@ export function mount(ctx: EnhancementContext): EnhancementHandle | undefined {
     pending = finish
     previewOffset = null
 
-    if (target.index !== previousIndex || target.angle !== selection.angle) {
+    if (target.angle !== selection.angle) {
       if (articles[previousIndex].contains(doc.activeElement)) {
         triggers[target.index]?.focus({ preventScroll: true })
         if (pending !== finish) return
@@ -134,33 +136,27 @@ export function mount(ctx: EnhancementContext): EnhancementHandle | undefined {
   }
 
   const setPreviewAngle = (deltaDeg: number | null) => {
-    if (deltaDeg === null) {
-      previewOffset = null
-    } else {
-      delete list.dataset.cylinderMoving
-      previewOffset = deltaDeg
-    }
-    list.style.setProperty('--cylinder-angle', `${selection.angle + (previewOffset ?? 0)}deg`)
+    if (deltaDeg !== null) delete list.dataset.cylinderMoving
+    previewOffset = deltaDeg
+    renderAngle()
   }
 
   // Gentle Pokémon-starter auto-revolve when idle (pauses on hover, drag, focus, reduced motion, or open card)
   const stopAutoSpin = () => {
-    if (autoTimer !== undefined && win) {
-      win.clearInterval(autoTimer)
-      autoTimer = undefined
-    }
+    win?.clearInterval(autoTimer)
+    autoTimer = undefined
   }
 
   const syncAutoSpin = () => {
     stopAutoSpin()
-    if (!win || reduced || hovering || externalPause || listeners.signal.aborted) return
+    if (!win || reduced || hovering || externalPause || offscreen || listeners.signal.aborted) return
     autoTimer = win.setInterval(() => {
       if (previewOffset !== null || doc.hidden || doc.documentElement.hasAttribute('data-map-open') || stage.querySelector(':focus-visible')) return
       stepBy(1, 'api')
     }, 3400)
   }
 
-  const gestureArea = stage.closest<HTMLElement>('#projects') ?? list.closest<HTMLElement>('#projects') ?? stage
+  const gestureArea = list.closest<HTMLElement>('#projects') ?? stage
   gestureArea.addEventListener('pointerenter', event => {
     if (event.pointerType === 'touch') return
     hovering = true
@@ -204,6 +200,26 @@ export function mount(ctx: EnhancementContext): EnhancementHandle | undefined {
   panels.forEach((panel, i) => panel.style.setProperty('--panel-angle', `${i * PANEL_ANGLE}deg`))
   list.dataset.cylinder = ''
   render()
+
+  let visibilityObserver: IntersectionObserver | undefined
+  if (typeof IntersectionObserver !== 'undefined') {
+    visibilityObserver = new IntersectionObserver((entries) => {
+      const entry = entries[entries.length - 1]
+      if (!entry) return
+      const nextOffscreen = !entry.isIntersecting
+      if (nextOffscreen === offscreen) return
+      offscreen = nextOffscreen
+      if (offscreen) {
+        stage.dataset.cylinderOffscreen = 'true'
+        stopAutoSpin()
+      } else {
+        delete stage.dataset.cylinderOffscreen
+        syncAutoSpin()
+      }
+    }, { threshold: 0.01 })
+    visibilityObserver.observe(gestureArea)
+  }
+
   syncAutoSpin()
 
   controllers.set(list, {
@@ -221,6 +237,8 @@ export function mount(ctx: EnhancementContext): EnhancementHandle | undefined {
     cancel,
     dispose() {
       if (!controllers.delete(list)) return
+      visibilityObserver?.disconnect()
+      delete stage.dataset.cylinderOffscreen
       stopAutoSpin()
       cancel()
       listeners.abort()

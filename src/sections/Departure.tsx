@@ -22,7 +22,7 @@ export function Departure({ stop, identity }: { readonly stop: RouteStop; readon
           <li><a href={identity.links.linkedin} target="_blank" rel="noreferrer">LinkedIn</a></li>
         </ul>
         <p className="departure-scroll-cue" aria-hidden="true">
-          Scroll right → or down ↓ to set sail across the Grand Line
+          Scroll <span className="departure-scroll-horizontal">right → or </span>down ↓ to set sail across the Grand Line
         </p>
       </div>
       <div className="departure-ship-frame">

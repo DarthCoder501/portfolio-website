@@ -1,0 +1,145 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`keeps seeded motion and opacity consistent through gusts, wrapping and reseeding 1`] = `
+{
+  "alpha": 23.407716,
+  "colors": [
+    19,
+    23,
+    22,
+  ],
+  "disintegration": 16.173184,
+  "life": 31.235492,
+  "radius": 1824.880086,
+  "stretchX": 106.71581,
+  "stretchY": 52.469768,
+  "x": 31524.383953,
+  "y": 19406.852637,
+}
+`;
+
+exports[`keeps seeded motion and opacity consistent through gusts, wrapping and reseeding 2`] = `
+{
+  "alpha": 22.200614,
+  "colors": [
+    19,
+    23,
+    22,
+  ],
+  "disintegration": 17.889911,
+  "life": 33.113673,
+  "radius": 1847.259725,
+  "stretchX": 104.822149,
+  "stretchY": 52.428026,
+  "x": 31153.836595,
+  "y": 19130.724605,
+}
+`;
+
+exports[`keeps seeded motion and opacity consistent through gusts, wrapping and reseeding 3`] = `
+{
+  "alpha": 18.536213,
+  "colors": [
+    21,
+    26,
+    17,
+  ],
+  "disintegration": 19.517874,
+  "life": 33.465939,
+  "radius": 1842.466347,
+  "stretchX": 95.128951,
+  "stretchY": 52.614139,
+  "x": 31646.384044,
+  "y": 18462.581265,
+}
+`;
+
+exports[`keeps seeded motion and opacity consistent through gusts, wrapping and reseeding 4`] = `
+{
+  "alpha": 21.435818,
+  "colors": [
+    18,
+    27,
+    19,
+  ],
+  "disintegration": 14.897786,
+  "life": 30.267209,
+  "radius": 1675.857162,
+  "stretchX": 95.135905,
+  "stretchY": 52.849713,
+  "x": 31941.262207,
+  "y": 18127.225573,
+}
+`;
+
+exports[`keeps seeded motion and opacity consistent through gusts, wrapping and reseeding 5`] = `
+{
+  "alpha": 12.088528,
+  "colors": [
+    9,
+    7,
+    12,
+  ],
+  "disintegration": 6.718659,
+  "life": 13.850024,
+  "radius": 751.394337,
+  "stretchX": 47.00719,
+  "stretchY": 23.069331,
+  "x": 14742.415858,
+  "y": 7721.358916,
+}
+`;
+
+exports[`keeps seeded motion and opacity consistent through gusts, wrapping and reseeding 6`] = `
+{
+  "alpha": 11.367615,
+  "colors": [
+    9,
+    7,
+    12,
+  ],
+  "disintegration": 6.991127,
+  "life": 13.97193,
+  "radius": 758.413608,
+  "stretchX": 46.100185,
+  "stretchY": 23.058048,
+  "x": 14884.059712,
+  "y": 7775.697968,
+}
+`;
+
+exports[`keeps seeded motion and opacity consistent through gusts, wrapping and reseeding 7`] = `
+{
+  "alpha": 7.950072,
+  "colors": [
+    11,
+    6,
+    11,
+  ],
+  "disintegration": 8.489368,
+  "life": 15.369065,
+  "radius": 712.713704,
+  "stretchX": 41.123807,
+  "stretchY": 22.949332,
+  "x": 13966.328343,
+  "y": 7558.37923,
+}
+`;
+
+exports[`keeps seeded motion and opacity consistent through gusts, wrapping and reseeding 8`] = `
+{
+  "alpha": 7.763817,
+  "colors": [
+    8,
+    12,
+    8,
+  ],
+  "disintegration": 5.851752,
+  "life": 12.148051,
+  "radius": 724.043848,
+  "stretchX": 41.661144,
+  "stretchY": 23.02422,
+  "x": 12712.296623,
+  "y": 7778.086741,
+}
+`;
