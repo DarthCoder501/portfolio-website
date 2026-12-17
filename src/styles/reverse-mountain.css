@@ -6,6 +6,11 @@
 main[data-voyage-flythrough] [data-voyage-stage].rm-stage {
   inline-size: min(74rem, calc(100vw - 2rem));
   max-block-size: calc(100dvh - 8.5rem);
+  opacity: clamp(
+    0,
+    calc(1 - var(--ahead) * 1.15 - var(--behind) * 2.8),
+    1
+  );
 }
 
 .rm-stage-layout {
@@ -47,7 +52,7 @@ main[data-voyage-flythrough] [data-voyage-stage].rm-stage {
 
 .rm-ship-anchor--ascent {
   inset-inline-start: 50%;
-  inset-block-start: 50%;
+  inset-block-start: 20%;
 }
 
 .rm-ship-anchor--laboon {
@@ -210,6 +215,158 @@ main[data-voyage-flythrough] [data-voyage-stage].rm-stage {
   50% { transform: scale(1.08); opacity: 1; }
 }
 
+/* ---------- Splashdown Plumes, Droplets & Water-Impact Landing Shake ---------- */
+.voyage-ship-splash {
+  position: absolute;
+  inset-inline-start: 50%;
+  inset-block-end: -0.95rem;
+  inline-size: clamp(7.5rem, 22vw, 15rem);
+  block-size: auto;
+  transform: translateX(-50%);
+  pointer-events: none;
+  opacity: 0;
+  overflow: visible;
+}
+
+.rm-splash-ring,
+.rm-splash-plume,
+.rm-splash-droplet {
+  transform-box: fill-box;
+}
+
+.rm-splash-ring {
+  transform-origin: center center;
+}
+
+.rm-splash-plume--left {
+  transform-origin: right bottom;
+}
+
+.rm-splash-plume--right {
+  transform-origin: left bottom;
+}
+
+.rm-splash-droplet {
+  transform-origin: center center;
+}
+
+.voyage-viewport[data-ship-splash='landing'] .voyage-ship-splash {
+  animation: rm-splash-visibility 800ms ease-out both;
+}
+
+.voyage-viewport[data-ship-splash='landing'] .rm-splash-ring {
+  animation: rm-splash-ring-burst 720ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.voyage-viewport[data-ship-splash='landing'] .rm-splash-plume--left {
+  animation: rm-splash-plume-left 740ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.voyage-viewport[data-ship-splash='landing'] .rm-splash-plume--right {
+  animation: rm-splash-plume-right 740ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.voyage-viewport[data-ship-splash='landing'] .rm-splash-droplet {
+  animation: rm-splash-droplet-arc 760ms cubic-bezier(0.2, 0.85, 0.3, 1) both;
+}
+
+.voyage-viewport[data-ship-splash='landing'] .rm-splash-droplet--2,
+.voyage-viewport[data-ship-splash='landing'] .rm-splash-droplet--5 {
+  animation-delay: 35ms;
+}
+
+.voyage-viewport[data-ship-splash='landing'] .rm-splash-droplet--3,
+.voyage-viewport[data-ship-splash='landing'] .rm-splash-droplet--4 {
+  animation-delay: 60ms;
+}
+
+.voyage-viewport[data-ship-splash='landing'] .rm-stage--laboon .rm-stage-layout {
+  animation: rm-landing-shake 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.voyage-viewport[data-ship-splash='landing'] .voyage-sea-world {
+  animation: rm-sea-impact 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.voyage-viewport[data-ship-splash='landing'] .voyage-sunny-sail img {
+  animation:
+    rm-ship-splashdown 620ms cubic-bezier(0.22, 1, 0.36, 1) both,
+    ship-bob 3.8s ease-in-out 620ms infinite;
+}
+
+.voyage-viewport[data-ship-splash='landing'] .rm-stage--laboon .rm-splash-foam {
+  animation:
+    rm-pool-surge 640ms cubic-bezier(0.22, 1, 0.36, 1) both,
+    rm-foam-churn 2.4s ease-in-out 640ms infinite;
+}
+
+@keyframes rm-splash-visibility {
+  0% { opacity: 0; }
+  10% { opacity: 1; }
+  72% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes rm-splash-ring-burst {
+  0% { transform: scale(0.35, 0.5); opacity: 0.95; }
+  65% { transform: scale(1.22, 1.15); opacity: 0.55; }
+  100% { transform: scale(1.48, 1.25); opacity: 0; }
+}
+
+@keyframes rm-splash-plume-left {
+  0% { transform: translate(12px, 14px) scale(0.25, 0.2) rotate(12deg); opacity: 0; }
+  22% { transform: translate(-4px, -6px) scale(1.08, 1.12) rotate(-5deg); opacity: 1; }
+  65% { transform: translate(-12px, -2px) scale(1.02, 0.94) rotate(-8deg); opacity: 0.9; }
+  100% { transform: translate(-18px, 14px) scale(0.88, 0.55) rotate(-12deg); opacity: 0; }
+}
+
+@keyframes rm-splash-plume-right {
+  0% { transform: translate(-12px, 14px) scale(0.25, 0.2) rotate(-12deg); opacity: 0; }
+  22% { transform: translate(4px, -6px) scale(1.08, 1.12) rotate(5deg); opacity: 1; }
+  65% { transform: translate(12px, -2px) scale(1.02, 0.94) rotate(8deg); opacity: 0.9; }
+  100% { transform: translate(18px, 14px) scale(0.88, 0.55) rotate(12deg); opacity: 0; }
+}
+
+@keyframes rm-splash-droplet-arc {
+  0% { transform: translateY(24px) scale(0.3); opacity: 0; }
+  28% { transform: translateY(-14px) scale(1.15); opacity: 1; }
+  75% { transform: translateY(2px) scale(0.95); opacity: 0.85; }
+  100% { transform: translateY(22px) scale(0.5); opacity: 0; }
+}
+
+@keyframes rm-landing-shake {
+  0% { transform: translate3d(0, 0, 0); }
+  14% { transform: translate3d(0, 7px, 0) rotate(-0.45deg); }
+  30% { transform: translate3d(-5px, -4px, 0) rotate(0.4deg); }
+  48% { transform: translate3d(4px, 3px, 0) rotate(-0.25deg); }
+  68% { transform: translate3d(-2px, -2px, 0) rotate(0.15deg); }
+  84% { transform: translate3d(1px, 1px, 0); }
+  100% { transform: translate3d(0, 0, 0); }
+}
+
+@keyframes rm-sea-impact {
+  0% { transform: translate3d(0, 0, 0); }
+  18% { transform: translate3d(0, 5px, 0); }
+  42% { transform: translate3d(0, -3px, 0); }
+  70% { transform: translate3d(0, 1.5px, 0); }
+  100% { transform: translate3d(0, 0, 0); }
+}
+
+@keyframes rm-ship-splashdown {
+  0% { transform: translateY(0) rotate(6deg) scale(1); }
+  22% { transform: translateY(11px) rotate(-6deg) scale(1.06, 0.92); }
+  52% { transform: translateY(-8px) rotate(3.5deg) scale(0.97, 1.04); }
+  78% { transform: translateY(3px) rotate(-1.8deg) scale(1.01, 0.99); }
+  100% { transform: translateY(0) rotate(0deg) scale(1); }
+}
+
+@keyframes rm-pool-surge {
+  0% { transform: translateY(0) scale(1); }
+  28% { transform: translateY(-10px) scale(1.16, 1.24); }
+  66% { transform: translateY(-3px) scale(1.06, 1.04); }
+  100% { transform: translateY(0) scale(1); }
+}
+
 .voyage-viewport[data-ship-layer='mountain'] main[data-voyage-flythrough] [data-voyage-stage]:not([data-stage-active], [data-reverse-mountain]) {
   visibility: hidden;
 }
@@ -273,7 +430,14 @@ main[data-voyage-flythrough] [data-voyage-stage].rm-stage {
   .rm-laboon-group,
   .rm-spout,
   .rm-spout-drop,
-  .rm-lighthouse-glow {
+  .rm-lighthouse-glow,
+  .voyage-ship-splash,
+  .rm-splash-ring,
+  .rm-splash-plume,
+  .rm-splash-droplet,
+  .voyage-viewport[data-ship-splash='landing'] .rm-stage--laboon .rm-stage-layout,
+  .voyage-viewport[data-ship-splash='landing'] .voyage-sea-world,
+  .voyage-viewport[data-ship-splash='landing'] .voyage-sunny-sail img {
     animation: none !important;
   }
 }
@@ -285,6 +449,13 @@ main[data-voyage-flythrough] [data-voyage-stage].rm-stage {
 :root[data-motion='reduced'] .rm-laboon-group,
 :root[data-motion='reduced'] .rm-spout,
 :root[data-motion='reduced'] .rm-spout-drop,
-:root[data-motion='reduced'] .rm-lighthouse-glow {
+:root[data-motion='reduced'] .rm-lighthouse-glow,
+:root[data-motion='reduced'] .voyage-ship-splash,
+:root[data-motion='reduced'] .rm-splash-ring,
+:root[data-motion='reduced'] .rm-splash-plume,
+:root[data-motion='reduced'] .rm-splash-droplet,
+:root[data-motion='reduced'] .voyage-viewport[data-ship-splash='landing'] .rm-stage--laboon .rm-stage-layout,
+:root[data-motion='reduced'] .voyage-viewport[data-ship-splash='landing'] .voyage-sea-world,
+:root[data-motion='reduced'] .voyage-viewport[data-ship-splash='landing'] .voyage-sunny-sail img {
   animation: none !important;
 }

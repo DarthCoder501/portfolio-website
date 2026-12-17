@@ -88,6 +88,11 @@ function smoothstep(t: number): number {
   return c * c * (3 - 2 * c)
 }
 
+/** Ease progress [0, 1] for the automatic Reverse Mountain summit-to-splashdown descent. */
+export function autoDescentEase(progress: number): number {
+  return smoothstep(Number.isFinite(progress) ? progress : 0)
+}
+
 /**
  * Compute Thousand Sunny's screen coordinates, pitch tilt, scale, and layer priority
  * across Reverse Mountain ascent, summit crest/plunge, Laboon splashdown, and poster legs.
@@ -117,13 +122,14 @@ export function computeShipPose(
     return { xExpr: `${fromDock.x.toFixed(1)}px`, yPct: fromDock.yPct, tiltDeg: -26, scale: 1.04, onMountain: true }
   }
 
-  // Case 1: Entering and climbing Reverse Mountain's upward canal.
+  // Case 1: Entering the base of Reverse Mountain and climbing from bottom to summit.
   if (to.stageKind === 'reverse-mountain-ascent') {
-    const eased = smoothstep(frac)
-    const shipX = fromDock.x * (1 - eased) + toDock.x * eased
-    const yPct = fromDock.yPct * (1 - eased) + toDock.yPct * eased
-    const tiltDeg = -26 * smoothstep(frac / 0.85)
-    const scale = 1 + 0.04 * eased
+    const easedX = smoothstep(frac / 0.45)
+    const climbY = smoothstep((frac - 0.12) / 0.88)
+    const shipX = fromDock.x * (1 - easedX) + toDock.x * easedX
+    const yPct = fromDock.yPct * (1 - climbY) + toDock.yPct * climbY
+    const tiltDeg = -26 * smoothstep(frac / 0.65)
+    const scale = 1 + 0.04 * smoothstep(frac)
     return {
       xExpr: `${shipX.toFixed(1)}px`,
       yPct,
@@ -133,26 +139,29 @@ export function computeShipPose(
     }
   }
 
-  // Case 2: Cresting the golden summit and plunging down into Twin Capes / Laboon.
+  // Case 2: Cresting the golden summit and plunging top-to-bottom down into Twin Capes / Laboon.
   if (from.stageKind === 'reverse-mountain-ascent' && to.stageKind === 'reverse-mountain-laboon') {
-    const easedX = smoothstep(frac)
+    const easedX = smoothstep(frac / 0.72)
     const shipX = fromDock.x * (1 - easedX) + toDock.x * easedX
-    const crestY = Math.max(headerClearPct + 6, Math.min(fromDock.yPct, toDock.yPct) - 22)
+    const crestY = Math.max(headerClearPct + 6, Math.min(fromDock.yPct, toDock.yPct) - 6)
 
     // Clamp each phase at its endpoints so adjacent curves meet at the crest and plunge.
-    const climb = Math.min(1, frac / 0.35)
-    const descent = smoothstep((frac - 0.35) / 0.65)
+    const climb = clamp01(frac / 0.24)
+    const descentProgress = clamp01((frac - 0.24) / 0.66)
+    const descent = descentProgress * descentProgress * (2.2 - 1.2 * descentProgress)
+    const landingDip = Math.sin(clamp01((frac - 0.8) / 0.2) * Math.PI) * 2.4
     const yPct = fromDock.yPct + (crestY - fromDock.yPct) * Math.sin((climb * Math.PI) / 2)
-      + (toDock.yPct - crestY) * descent
-    const plunge = clamp01((frac - 0.35) / 0.3)
-    const recovery = smoothstep((frac - 0.65) / 0.35)
+      + (toDock.yPct - crestY) * descent + landingDip
+
+    const plunge = clamp01((frac - 0.24) / 0.34)
+    const recovery = smoothstep((frac - 0.7) / 0.3)
     const tiltDeg = -26 * (1 - smoothstep(climb))
-      + 25 * Math.sin((plunge * Math.PI) / 2) * (1 - recovery)
+      + 28 * Math.sin((plunge * Math.PI) / 2) * (1 - recovery)
 
     const arc = Math.sin(frac * Math.PI)
-    const scale = 1.04 + 0.05 * arc
+    const scale = 1.04 + 0.06 * arc
     return {
-      xExpr: `calc(${shipX.toFixed(1)}px + min(${(arc * 6).toFixed(2)}vw, ${(arc * 96).toFixed(1)}px))`,
+      xExpr: `calc(${shipX.toFixed(1)}px + min(${(arc * 1.5).toFixed(2)}vw, ${(arc * 24).toFixed(1)}px))`,
       yPct,
       tiltDeg,
       scale,

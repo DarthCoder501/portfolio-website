@@ -2,6 +2,7 @@ import { buildLaboonWelcomeStage, buildReverseMountainStage } from '../art/rever
 import { createVoyageRoute, getNextRouteStop, isIslandId, type IslandId } from '../content/route'
 import {
   activeStageSlot,
+  autoDescentEase,
   computeShipPose,
   directionBearing,
   firstSlotForIsland,
@@ -168,6 +169,25 @@ function buildSunnyShip(doc: Document): HTMLElement {
   ship.innerHTML = `
     <img src="/art/voyage/sunny-cutout.svg" alt="" width="240" height="154" />
     <span class="voyage-ship-wake"></span>
+    <svg class="voyage-ship-splash" viewBox="0 0 240 130" width="240" height="130" aria-hidden="true">
+      <ellipse class="rm-splash-ring" cx="120" cy="100" rx="68" ry="16" fill="none" stroke="#faf1da" stroke-width="4.5" />
+      <g class="rm-splash-plume rm-splash-plume--left" stroke="#231e22" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M104 98 C82 94 52 84 32 58 C46 56 58 62 66 70 C54 48 56 26 74 18 C78 36 86 54 96 72 C92 50 96 36 106 32 C108 54 110 76 112 96 Z" fill="#faf1da" />
+        <path d="M98 96 C78 90 56 78 44 60 C62 66 78 76 92 92 Z" fill="#8ed5df" stroke="none" />
+      </g>
+      <g class="rm-splash-plume rm-splash-plume--right" stroke="#231e22" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M136 98 C158 94 188 84 208 58 C194 56 182 62 174 70 C186 48 184 26 166 18 C162 36 154 54 144 72 C148 50 144 36 134 32 C132 54 130 76 128 96 Z" fill="#faf1da" />
+        <path d="M142 96 C162 90 184 78 196 60 C178 66 162 76 148 92 Z" fill="#8ed5df" stroke="none" />
+      </g>
+      <g class="rm-splash-droplets" stroke="#231e22" stroke-width="2.4">
+        <circle class="rm-splash-droplet rm-splash-droplet--1" cx="28" cy="40" r="5" fill="#faf1da" />
+        <circle class="rm-splash-droplet rm-splash-droplet--2" cx="56" cy="14" r="4.5" fill="#c2e5eb" />
+        <circle class="rm-splash-droplet rm-splash-droplet--3" cx="96" cy="18" r="3.8" fill="#faf1da" />
+        <circle class="rm-splash-droplet rm-splash-droplet--4" cx="144" cy="18" r="3.8" fill="#faf1da" />
+        <circle class="rm-splash-droplet rm-splash-droplet--5" cx="184" cy="14" r="4.5" fill="#c2e5eb" />
+        <circle class="rm-splash-droplet rm-splash-droplet--6" cx="212" cy="40" r="5" fill="#faf1da" />
+      </g>
+    </svg>
   `
   return ship
 }
@@ -223,12 +243,22 @@ export function mountFlythrough(root: Document, events: VoyageEventBus) {
 
   const navLinks = [...doc.querySelectorAll<HTMLAnchorElement>('header nav[aria-label="Voyage route"] a[href^="#"]')]
   const listeners = new AbortController()
+  const ascentSlot = stages.findIndex(stage => stage.stageKind === 'reverse-mountain-ascent')
+  const laboonSlot = ascentSlot + 1
+  const AUTO_DESCENT_DELAY_MS = 160
+  const AUTO_DESCENT_DURATION_MS = 950
+  const SPLASH_LANDING_DURATION_MS = 820
   let currentDepth = 0
+  let prevDepth = 0
   let currentSlot: number
   let dockedSlot = 0
   let currentIsland: IslandId | null = null
   let frame = 0
   let dockTimer = 0
+  let autoDescentTimer = 0
+  let autoDescentFrame = 0
+  let autoDescentActive = false
+  let splashTimer = 0
   let trackingTouch = false
   let touching = false
 
@@ -259,7 +289,7 @@ export function mountFlythrough(root: Document, events: VoyageEventBus) {
       return { x, yPct: 53 }
     }
     if (stage.stageKind === 'reverse-mountain-ascent') {
-      return { x: view.innerWidth * 0.34, yPct: 50 }
+      return { x: view.innerWidth * 0.34, yPct: 26 }
     }
     if (stage.stageKind === 'reverse-mountain-laboon') {
       return { x: view.innerWidth * 0.53, yPct: 68 }
@@ -269,8 +299,63 @@ export function mountFlythrough(root: Document, events: VoyageEventBus) {
 
   const getSpan = () => Math.max(1, runway.offsetHeight - view.innerHeight)
   const getRunwayTop = () => runway.getBoundingClientRect().top + view.scrollY
+  const canAutoDescend = () => !touching && !doc.documentElement.hasAttribute('data-map-open')
+
+  const cancelAutoDescent = () => {
+    view.clearTimeout(autoDescentTimer)
+    autoDescentTimer = 0
+    view.cancelAnimationFrame(autoDescentFrame)
+    autoDescentFrame = 0
+    autoDescentActive = false
+  }
+
+  const triggerLandingSplash = () => {
+    if (splashTimer) return
+    viewport.dataset.shipSplash = 'landing'
+    splashTimer = view.setTimeout(() => {
+      delete viewport.dataset.shipSplash
+      splashTimer = 0
+    }, SPLASH_LANDING_DURATION_MS)
+  }
+
+  const startAutoDescent = () => {
+    autoDescentTimer = 0
+    const span = getSpan()
+    const startTop = getRunwayTop() - runway.getBoundingClientRect().top
+    const targetTop = getRunwayTop() + slotScrollOffset(laboonSlot, span, count)
+    const distance = targetTop - startTop
+    autoDescentActive = true
+    dockedSlot = laboonSlot
+    let startedAt: number | null = null
+
+    const step = (now: number) => {
+      if (!canAutoDescend()) {
+        cancelAutoDescent()
+        return
+      }
+      if (startedAt === null) startedAt = now
+      const progress = Math.min(1, Math.max(0, (now - startedAt) / AUTO_DESCENT_DURATION_MS))
+      view.scrollTo({ top: startTop + distance * autoDescentEase(progress), behavior: 'instant' })
+      if (progress < 1) {
+        autoDescentFrame = view.requestAnimationFrame(step)
+      } else {
+        autoDescentFrame = 0
+        autoDescentActive = false
+        triggerLandingSplash()
+      }
+    }
+
+    autoDescentFrame = view.requestAnimationFrame(step)
+  }
+
+  const scheduleAutoDescent = () => {
+    if (autoDescentTimer || !canAutoDescend()) return
+    view.clearTimeout(dockTimer)
+    autoDescentTimer = view.setTimeout(startAutoDescent, AUTO_DESCENT_DELAY_MS)
+  }
 
   const scrollToSlot = (slot: number, behavior: ScrollBehavior = 'smooth') => {
+    cancelAutoDescent()
     dockedSlot = slot
     const targetTop = getRunwayTop() + slotScrollOffset(slot, getSpan(), count)
     view.scrollTo({ top: targetTop, behavior })
@@ -292,7 +377,9 @@ export function mountFlythrough(root: Document, events: VoyageEventBus) {
     frame = 0
     const span = getSpan()
     const scrolled = -runway.getBoundingClientRect().top
+    const previousDepth = prevDepth
     currentDepth = flythroughDepth(scrolled, span, count)
+    prevDepth = currentDepth
 
     const lowerIdx = Math.floor(currentDepth)
     const upperIdx = Math.min(count - 1, lowerIdx + 1)
@@ -356,6 +443,24 @@ export function mountFlythrough(root: Document, events: VoyageEventBus) {
       }
       doc.dispatchEvent(new CustomEvent<VoyageProgressDetail>('voyage:progress', { detail }))
     }
+
+    if (
+      !autoDescentActive
+      && previousDepth < ascentSlot - 0.05
+      && currentDepth >= ascentSlot - 0.05
+      && currentDepth <= ascentSlot + 0.05
+    ) {
+      scheduleAutoDescent()
+    }
+
+    if (
+      previousDepth >= ascentSlot - 0.05
+      && previousDepth < laboonSlot - 0.05
+      && currentDepth >= laboonSlot - 0.05
+      && currentDepth <= laboonSlot + 0.1
+    ) {
+      triggerLandingSplash()
+    }
   }
 
   const scheduleApply = () => {
@@ -364,7 +469,7 @@ export function mountFlythrough(root: Document, events: VoyageEventBus) {
 
   const scheduleDock = () => {
     view.clearTimeout(dockTimer)
-    if (touching) return
+    if (touching || autoDescentActive || autoDescentTimer) return
     dockTimer = view.setTimeout(() => {
       if (doc.documentElement.hasAttribute('data-map-open')) return
       const span = getSpan()
@@ -470,6 +575,7 @@ export function mountFlythrough(root: Document, events: VoyageEventBus) {
   let touchStartY = 0
   const onTouchStart = (event: TouchEvent) => {
     touching = true
+    cancelAutoDescent()
     view.clearTimeout(dockTimer)
     trackingTouch = false
     if (event.touches.length !== 1 || doc.documentElement.hasAttribute('data-map-open')) return
@@ -539,8 +645,11 @@ export function mountFlythrough(root: Document, events: VoyageEventBus) {
 
   const stop = () => {
     listeners.abort()
+    cancelAutoDescent()
     view.cancelAnimationFrame(frame)
     view.clearTimeout(dockTimer)
+    view.clearTimeout(splashTimer)
+    delete viewport.dataset.shipSplash
     offRoute()
     controllers.delete(doc)
     delete main.dataset.voyageFlythrough
