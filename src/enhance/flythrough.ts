@@ -245,7 +245,11 @@ export function mountFlythrough(root: Document, events: VoyageEventBus) {
   const listeners = new AbortController()
   const ascentSlot = stages.findIndex(stage => stage.stageKind === 'reverse-mountain-ascent')
   const laboonSlot = ascentSlot + 1
-  const AUTO_DESCENT_DELAY_MS = 160
+  const ascentAnchor = stages[ascentSlot]?.shipAnchor
+  // The 30-word plaque takes about eight seconds to read.
+  const ASCENT_DURATION_MS = 8000
+  viewport.style.setProperty('--rm-ascent-duration', `${ASCENT_DURATION_MS}ms`)
+  viewport.style.setProperty('--rm-ascent-slot', String(ascentSlot))
   const AUTO_DESCENT_DURATION_MS = 950
   const SPLASH_LANDING_DURATION_MS = 820
   let currentDepth = 0
@@ -307,6 +311,7 @@ export function mountFlythrough(root: Document, events: VoyageEventBus) {
     view.cancelAnimationFrame(autoDescentFrame)
     autoDescentFrame = 0
     autoDescentActive = false
+    delete viewport.dataset.shipClimbing
   }
 
   const triggerLandingSplash = () => {
@@ -341,6 +346,7 @@ export function mountFlythrough(root: Document, events: VoyageEventBus) {
       } else {
         autoDescentFrame = 0
         autoDescentActive = false
+        delete viewport.dataset.shipClimbing
         triggerLandingSplash()
       }
     }
@@ -349,9 +355,10 @@ export function mountFlythrough(root: Document, events: VoyageEventBus) {
   }
 
   const scheduleAutoDescent = () => {
-    if (autoDescentTimer || !canAutoDescend()) return
+    if (!canAutoDescend()) return
     view.clearTimeout(dockTimer)
-    autoDescentTimer = view.setTimeout(startAutoDescent, AUTO_DESCENT_DELAY_MS)
+    viewport.dataset.shipClimbing = ''
+    autoDescentTimer = view.setTimeout(startAutoDescent, ASCENT_DURATION_MS)
   }
 
   const scrollToSlot = (slot: number, behavior: ScrollBehavior = 'smooth') => {
@@ -388,6 +395,8 @@ export function mountFlythrough(root: Document, events: VoyageEventBus) {
     const to = stages[upperIdx]
     const travel = Math.sin(frac * Math.PI)
     const pose = computeShipPose(currentDepth, stages, resolveShipDock(from), resolveShipDock(to), view.innerHeight)
+    // The summit anchor sits at 20% of the scene, and the ship starts near 80%.
+    viewport.style.setProperty('--rm-canal-rise', `${(ascentAnchor?.offsetTop ?? 0) * 3}px`)
     viewport.style.setProperty('--ship-x', pose.xExpr)
     viewport.style.setProperty('--ship-y', `${pose.yPct.toFixed(2)}%`)
     viewport.style.setProperty('--ship-tilt', `${pose.tiltDeg.toFixed(2)}deg`)
@@ -442,6 +451,11 @@ export function mountFlythrough(root: Document, events: VoyageEventBus) {
         isLast: slot === count - 1,
       }
       doc.dispatchEvent(new CustomEvent<VoyageProgressDetail>('voyage:progress', { detail }))
+    }
+
+    if (autoDescentTimer && (currentDepth < ascentSlot - 0.05 || currentDepth > ascentSlot + 0.05)) {
+      cancelAutoDescent()
+      scheduleDock()
     }
 
     if (

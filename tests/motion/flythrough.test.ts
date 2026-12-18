@@ -166,9 +166,14 @@ it('injects Reverse Mountain & Laboon stages, routes #experience directly to the
   Object.defineProperty(runway, 'offsetHeight', { configurable: true, value: 900 })
 
   // Slot 2: Reverse Mountain Ascent
+  const summit = document.querySelector('[data-reverse-mountain="ascent"] [data-ship-anchor]')!
+  Object.defineProperty(summit, 'offsetTop', { value: 40 })
+  expect(viewport.style.getPropertyValue('--rm-ascent-slot')).toBe('2')
+  expect(viewport.style.getPropertyValue('--rm-ascent-duration')).toBe('8000ms')
   runway.getBoundingClientRect = () => ({ top: -200, bottom: 700, left: 0, right: 0, width: 1200, height: 900, x: 0, y: -200, toJSON: () => ({}) })
   scroll(200)
   expect(viewport.style.getPropertyValue('--voyage-depth')).toBe('2.0000')
+  expect(viewport.style.getPropertyValue('--rm-canal-rise')).toBe('120px')
   expect(viewport.style.getPropertyValue('--ship-tilt')).toBe('-26.00deg')
   expect(viewport.dataset.shipLayer).toBe('mountain')
   expect(document.querySelector('[data-stage-active]')?.getAttribute('data-reverse-mountain')).toBe('ascent')
@@ -738,15 +743,28 @@ it('automatically descends from Reverse Mountain summit to Laboon and triggers l
   flushFrames(700)
   expect(page.scrollTo).not.toHaveBeenCalled()
 
-  // Arrive at About (slot 1), then climb forward to Reverse Mountain summit (1.95)
-  // Also verifies scheduleAutoDescent clears pending dockTimer and deduplicates timer
+  // Leaving the dock by scrolling in either direction cancels the automatic trip.
   scrollAt(100)
   scrollAt(195)
-  // Second crossing within timer window does not restart the 160ms delay
-  vi.advanceTimersByTime(100)
-  scrollAt(190)
+  expect(viewport.dataset.shipClimbing).toBe('')
+  scrollAt(194)
+  expect(viewport.dataset.shipClimbing).toBeUndefined()
+  scrollAt(195)
+  scrollAt(206)
+  expect(viewport.dataset.shipClimbing).toBeUndefined()
+  vi.advanceTimersByTime(180)
+  expect(page.scrollTo).toHaveBeenLastCalledWith({ top: 200, behavior: 'smooth' })
+  page.scrollTo.mockClear()
+
+  // A fresh arrival starts a full eight-second climb and clears pending docking.
+  scrollAt(100)
+  scrollAt(195)
   scrollAt(205)
-  vi.advanceTimersByTime(60)
+  vi.advanceTimersByTime(7999)
+  flushFrames(999)
+  expect(page.scrollTo).not.toHaveBeenCalled()
+  expect(viewport.dataset.shipClimbing).toBe('')
+  vi.advanceTimersByTime(1)
   flushFrames(1000)
   expect(page.scrollTo).toHaveBeenLastCalledWith({ top: 205, behavior: 'instant' })
   // Pending 180ms dockTimer was cleared by scheduleAutoDescent
@@ -756,7 +774,7 @@ it('automatically descends from Reverse Mountain summit to Laboon and triggers l
   // Scrolling while autoDescentActive is true does not schedule another auto-descent
   scrollAt(100)
   scrollAt(200)
-  vi.advanceTimersByTime(160)
+  vi.advanceTimersByTime(8000)
 
   flushFrames(1475)
   expect(page.scrollTo).toHaveBeenLastCalledWith({ top: 252.5, behavior: 'instant' })
@@ -776,11 +794,13 @@ it('automatically descends from Reverse Mountain summit to Laboon and triggers l
   vi.advanceTimersByTime(420)
   expect(viewport.dataset.shipSplash).toBeUndefined()
 
+  expect(viewport.dataset.shipClimbing).toBeUndefined()
+
   // After completion, autoDescentActive is reset and exact upper boundary (2.05) triggers again
   page.scrollTo.mockClear()
   scrollAt(100)
   scrollAt(205)
-  vi.advanceTimersByTime(180)
+  vi.advanceTimersByTime(8000)
   expect(page.scrollTo).not.toHaveBeenCalledWith({ top: 200, behavior: 'smooth' })
   flushFrames(2200)
   expect(page.scrollTo).toHaveBeenLastCalledWith({ top: 205, behavior: 'instant' })
@@ -830,11 +850,12 @@ it('automatically descends from Reverse Mountain summit to Laboon and triggers l
   // scrollToSlot cancels an in-flight auto-descent
   scrollAt(100)
   scrollAt(200)
-  vi.advanceTimersByTime(160)
+  vi.advanceTimersByTime(8000)
   flushFrames(4000)
   page.scrollTo.mockClear()
   controller.scrollToSlot(1, 'instant')
   expect(page.scrollTo).toHaveBeenCalledTimes(1)
+  expect(viewport.dataset.shipClimbing).toBeUndefined()
   flushFrames(4500)
   expect(page.scrollTo).toHaveBeenCalledTimes(1)
 
@@ -882,12 +903,12 @@ it('cancels Reverse Mountain auto-descent on touchstart or map open and handles 
     flushFrames(now)
   }
 
-  // Touchstart cancels pending auto-descent even if touch ends before the 160ms timer fires
+  // Touchstart cancels pending auto-descent even if touch ends before the 8000ms timer fires
   scrollAt(100)
   scrollAt(200)
   document.body.dispatchEvent(Object.assign(new Event('touchstart', { bubbles: true }), { touches: [{ clientX: 50, clientY: 50 }] }))
   document.body.dispatchEvent(Object.assign(new Event('touchcancel', { bubbles: true }), { touches: [], changedTouches: [] }))
-  vi.advanceTimersByTime(160)
+  vi.advanceTimersByTime(8000)
   flushFrames(1000)
   expect(page.scrollTo).not.toHaveBeenCalled()
 
@@ -899,11 +920,12 @@ it('cancels Reverse Mountain auto-descent on touchstart or map open and handles 
   flushFrames(1500)
   expect(page.scrollTo).not.toHaveBeenCalled()
   delete document.documentElement.dataset.mapOpen
+  page.scrollTo.mockClear()
 
   // Map open cancels in-flight auto-descent and resets active state so a later crossing works
   scrollAt(100)
   scrollAt(200)
-  vi.advanceTimersByTime(160)
+  vi.advanceTimersByTime(8000)
   flushFrames(2000)
   expect(page.scrollTo).toHaveBeenCalledTimes(1)
   document.documentElement.dataset.mapOpen = ''
@@ -913,7 +935,7 @@ it('cancels Reverse Mountain auto-descent on touchstart or map open and handles 
 
   scrollAt(100)
   scrollAt(200)
-  vi.advanceTimersByTime(160)
+  vi.advanceTimersByTime(8000)
   flushFrames(2700)
   expect(page.scrollTo).toHaveBeenCalledTimes(2)
 
@@ -939,6 +961,7 @@ it('cancels Reverse Mountain auto-descent on touchstart or map open and handles 
   flushFrames(3500)
   expect(noAbout.scrollTo).not.toHaveBeenCalled()
   expect(noAboutViewport.dataset.shipSplash).toBeUndefined()
+  expect(noAboutViewport.style.getPropertyValue('--rm-canal-rise')).toBe('0px')
   disposeNoAbout()
 })
 
