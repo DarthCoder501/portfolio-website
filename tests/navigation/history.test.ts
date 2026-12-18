@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { getVoyageFlythrough, mountFlythrough } from '../../src/enhance/flythrough'
 import { createVoyageEvents } from '../../src/enhance/registry'
 import { createMotionRuntime } from '../../src/motion/runtime'
 import { prepareOpening } from '../../src/navigation/entry-policy'
@@ -143,6 +144,68 @@ it('N03-1− native anchors, missing targets and a stale current stop stay exact
   window.dispatchEvent(new HashChangeEvent('hashchange'))
   vi.runAllTimers()
   expect(route).not.toHaveBeenCalled()
+})
+
+it('N03-1− preserves existing user focus on initial hash mount while forwarding section or empty focus', () => {
+  history.replaceState(null, '', '/#contact')
+  const section = document.getElementById('contact')!
+  const button = document.createElement('button')
+  section.append(button)
+  button.focus()
+  const { route } = controller()
+  expect([document.activeElement, heading('contact').scrollIntoView, route.mock.calls]).toEqual([
+    button,
+    expect.any(Function),
+    [[{ islandId: 'contact', source: 'hash' }]],
+  ])
+  expect(heading('contact').scrollIntoView).not.toHaveBeenCalled()
+  cleanups.pop()!()
+
+  section.tabIndex = -1
+  section.focus()
+  const fromSection = controller()
+  expect([document.activeElement, fromSection.route.mock.calls]).toEqual([
+    heading('contact'),
+    [[{ islandId: 'contact', source: 'hash' }]],
+  ])
+  expect(heading('contact').scrollIntoView).toHaveBeenCalledTimes(1)
+  cleanups.pop()!()
+
+  const activeSpy = vi.spyOn(document, 'activeElement', 'get').mockReturnValueOnce(null)
+  const fromNull = controller()
+  expect([document.activeElement, fromNull.route.mock.calls]).toEqual([
+    heading('contact'),
+    [[{ islandId: 'contact', source: 'hash' }]],
+  ])
+  expect(heading('contact').scrollIntoView).toHaveBeenCalledTimes(2)
+  activeSpy.mockRestore()
+})
+
+it('N03-1+ delegates heading scrolling to flythrough with auto for history/skip and smooth for hash', () => {
+  const originalMatchMedia = window.matchMedia
+  window.matchMedia = vi.fn(() => ({ matches: false }) as unknown as MediaQueryList)
+  cleanups.push(() => { window.matchMedia = originalMatchMedia })
+  const { events } = controller()
+  cleanups.push(mountFlythrough(document, events))
+  const fly = getVoyageFlythrough(document)!
+  const scrollToIsland = vi.spyOn(fly, 'scrollToIsland')
+
+  expect(click(document.querySelector('nav a[href="#contact"]')!)).toBe(false)
+  expect(scrollToIsland).toHaveBeenLastCalledWith('contact', 'smooth')
+  expect(heading('contact').scrollIntoView).not.toHaveBeenCalled()
+
+  history.replaceState(null, '', '/#about')
+  window.dispatchEvent(new PopStateEvent('popstate'))
+  vi.runAllTimers()
+  expect(scrollToIsland).toHaveBeenLastCalledWith('about', 'auto')
+
+  history.replaceState(null, '', '/')
+  expect(prepareOpening(document)).toBe(true)
+  expect(click(skip())).toBe(false)
+  expect(scrollToIsland).toHaveBeenLastCalledWith('intro', 'auto')
+  scrollToIsland.mockClear()
+  expect(click(skip())).toBe(false)
+  expect(scrollToIsland).toHaveBeenLastCalledWith('intro', 'auto')
 })
 
 it('N03-1− a cold fragment without its section neither focuses nor cleans the heading', () => {
