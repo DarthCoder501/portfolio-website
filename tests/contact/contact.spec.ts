@@ -30,7 +30,14 @@ test('C04-1+ keyboard activation writes the exact address before announcing succ
   await page.goto('/#contact')
   const panel = page.locator('#contact')
   const button = panel.getByRole('button', { name: 'Copy email' })
+  // Exercise clipboard timing after startup. The late-layout test covers focus during mount.
+  if (await page.evaluate(() => matchMedia('(max-width: 48rem)').matches)) {
+    await expect(page.locator('html')).toHaveAttribute('data-voyage-mobile', 'true')
+  } else {
+    await expect(page.locator('main')).toHaveAttribute('data-voyage-island', 'contact')
+  }
   await button.focus()
+  await expect(button).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(page.locator('body')).toHaveAttribute('data-written', email)
   await expect(panel.getByRole('status')).toHaveText('')
