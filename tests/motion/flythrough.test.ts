@@ -5,6 +5,7 @@ import { mountFlythrough as mountResponsiveVoyage } from '../../src/enhance/resp
 import { buildPage, mountPage } from './flythrough.fixture'
 import {
   activeStageSlot,
+  autoDescentEase,
   computeShipPose,
   firstSlotForIsland,
   flythroughDepth,
@@ -13,6 +14,7 @@ import {
 } from '../../src/motion/flythrough'
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
   document.body.replaceChildren()
   delete document.documentElement.dataset.voyageIsland
@@ -45,34 +47,44 @@ it('computes Sunny climb, summit crest, waterfall plunge, and Laboon landing pos
   ]
 
   const aboutDock = { x: 683, yPct: 87 }
-  const ascentDock = { x: 460, yPct: 50 }
+  const ascentDock = { x: 460, yPct: 26 }
   const laboonDock = { x: 740, yPct: 68 }
   const posterDock = { x: 683, yPct: 53 }
 
-  // Climbing Reverse Mountain (depth 1.0 -> 2.0): pitches nose-up (-24 to -28deg)
+  // Climbing Reverse Mountain (depth 1.0 -> 2.0): starts at bottom and climbs to top nose-up (-26deg)
+  const earlyClimb = computeShipPose(1.12, sampleStages, aboutDock, ascentDock, 768)
+  expect(earlyClimb.yPct).toBeCloseTo(aboutDock.yPct, 1)
+
   const midClimb = computeShipPose(1.5, sampleStages, aboutDock, ascentDock, 768)
-  expect(midClimb.tiltDeg).toBeLessThan(-10)
+  expect(midClimb.tiltDeg).toBeLessThan(-18)
+  expect(midClimb.yPct).toBeLessThan(aboutDock.yPct)
+  expect(midClimb.yPct).toBeGreaterThan(ascentDock.yPct)
   expect(midClimb.onMountain).toBe(true)
 
   const atAscent = computeShipPose(2.0, sampleStages, ascentDock, laboonDock, 768)
   expect(atAscent.tiltDeg).toBe(-26)
+  expect(atAscent.yPct).toBeCloseTo(ascentDock.yPct, 1)
   expect(atAscent.onMountain).toBe(true)
 
-  // Cresting the golden summit around depth 2.35: levels out high above docks
-  const atCrest = computeShipPose(2.35, sampleStages, ascentDock, laboonDock, 768)
+  // Cresting the golden summit around depth 2.24: levels out high above docks
+  const atCrest = computeShipPose(2.24, sampleStages, ascentDock, laboonDock, 768)
   expect(Math.abs(atCrest.tiltDeg)).toBeLessThan(0.5)
   expect(atCrest.yPct).toBeLessThan(ascentDock.yPct)
   expect(atCrest.yPct).toBeLessThan(laboonDock.yPct)
   expect(atCrest.scale).toBeGreaterThan(1.04)
 
-  // Plunging down the Grand Line waterfall (depth 2.55 -> 2.65): positive nose-down tilt
-  const midPlunge = computeShipPose(2.55, sampleStages, ascentDock, laboonDock, 768)
-  expect(midPlunge.tiltDeg).toBeGreaterThan(18)
+  // Plunging down the Grand Line waterfall (depth 2.45 -> 2.58): positive nose-down tilt
+  const midPlunge = computeShipPose(2.45, sampleStages, ascentDock, laboonDock, 768)
+  expect(midPlunge.tiltDeg).toBeGreaterThan(20)
   expect(midPlunge.yPct).toBeGreaterThan(atCrest.yPct)
 
-  const peakPlunge = computeShipPose(2.65, sampleStages, ascentDock, laboonDock, 768)
-  expect(peakPlunge.tiltDeg).toBeCloseTo(25, 1)
+  const peakPlunge = computeShipPose(2.58, sampleStages, ascentDock, laboonDock, 768)
+  expect(peakPlunge.tiltDeg).toBeCloseTo(28, 1)
   expect(peakPlunge.yPct).toBeGreaterThan(midPlunge.yPct)
+
+  // Water-entry landing dip near bottom of waterfall before settling on sea pool
+  const landingDip = computeShipPose(2.9, sampleStages, ascentDock, laboonDock, 768)
+  expect(landingDip.yPct).toBeCloseTo(laboonDock.yPct + 2.4, 2)
 
   // Splashdown at Laboon (depth 3.0): level at 0deg on Grand Line sea
   const atLaboon = computeShipPose(3.0, sampleStages, laboonDock, posterDock, 768)
@@ -91,7 +103,7 @@ it('computes Sunny climb, summit crest, waterfall plunge, and Laboon landing pos
   expect(atPoster.onMountain).toBe(false)
 
   // Short viewport protects top header clearance during summit crest
-  const shortCrest = computeShipPose(2.35, sampleStages, ascentDock, laboonDock, 480)
+  const shortCrest = computeShipPose(2.24, sampleStages, ascentDock, laboonDock, 480)
   const minClearance = Math.min(26, (92 / 480) * 100) + 6
   expect(shortCrest.yPct).toBeGreaterThanOrEqual(minClearance - 0.01)
 })
@@ -253,9 +265,9 @@ it('keeps dock coordinates and pitch across viewport sizes and truncated journey
   expect(pose(0.5, [stages[1], stages[3]])).toEqual(pose(4.5))
   expect(pose(1.25).onMountain).toBe(false)
   expect(pose(0.72, stages.slice(3)).onMountain).toBe(false)
-  for (const height of [0, -20, NaN, Infinity]) expect(pose(2.35, stages, height).yPct).toBeCloseTo(17.97917)
-  expect(pose(2.35, stages, 200).yPct).toBeCloseTo(32)
-  expect(pose(2.35, stages, 480).yPct).toBeCloseTo(25.16667)
+  for (const height of [0, -20, NaN, Infinity]) expect(pose(2.24, stages, height).yPct).toBeCloseTo(25)
+  expect(pose(2.24, stages, 200).yPct).toBeCloseTo(32)
+  expect(pose(2.24, stages, 480).yPct).toBeCloseTo(25.16667)
   expect([0.3, 1.3, 1.95, 2.2, 2.5, 2.8, 3.3, 4.3, 5.3].map(depth => {
     const { xExpr, yPct, tiltDeg, scale, onMountain } = pose(depth)
     return [depth, xExpr, yPct.toFixed(4), tiltDeg.toFixed(4), scale.toFixed(4), onMountain]
@@ -315,7 +327,7 @@ it('positions the ship relative to nested stage anchors and poster channels', ()
     return ['--ship-x', '--ship-y'].map(name => viewport.style.getPropertyValue(name))
   }
   expect(position(100)).toEqual(['600.0px', '87.00%'])
-  expect(position(200)).toEqual(['calc(408.0px + min(0.00vw, 0.0px))', '50.00%'])
+  expect(position(200)).toEqual(['calc(408.0px + min(0.00vw, 0.0px))', '26.00%'])
   box(stage, 0, 80)
   expect(position(300)).toEqual(['636.0px', '68.00%'])
   box(stage, 800, 0)
@@ -354,8 +366,8 @@ it('synchronizes the backdrop, route, stage styles and accessibility state', () 
   expect(viewport.style.getPropertyValue('--voyage-drift-x')).toBe('1.52vw')
   expect(viewport.style.getPropertyValue('--voyage-progress')).toBe('0.0313')
   scroll(250)
-  expect(viewport.style.getPropertyValue('--ship-scale')).toBe('1.090')
-  expect(viewport.style.getPropertyValue('--ship-x')).toBe('calc(522.0px + min(6.00vw, 96.0px))')
+  expect(viewport.style.getPropertyValue('--ship-scale')).toBe('1.100')
+  expect(viewport.style.getPropertyValue('--ship-x')).toBe('calc(585.1px + min(1.50vw, 24.0px))')
   scroll(501)
   expect(viewport.hasAttribute('data-ship-port')).toBe(false)
   scroll(525)
@@ -661,4 +673,271 @@ it('releases the mobile layout and all subscriptions when the session is cancell
   document.documentElement.dataset.voyageMobile = 'external'
   events.emit('effect:cancel', { cause: 'dispose' })
   expect(mobile()).toBe('external')
+})
+
+it('eases auto-descent progress monotonically and clamps invalid values', () => {
+  expect(autoDescentEase(Number.NaN)).toBe(0)
+  expect(autoDescentEase(-0.5)).toBe(0)
+  expect(autoDescentEase(0)).toBe(0)
+  expect(autoDescentEase(0.25)).toBeCloseTo(0.15625)
+  expect(autoDescentEase(0.5)).toBeCloseTo(0.5)
+  expect(autoDescentEase(0.75)).toBeCloseTo(0.84375)
+  expect(autoDescentEase(1)).toBe(1)
+  expect(autoDescentEase(1.5)).toBe(1)
+})
+
+it('automatically descends from Reverse Mountain summit to Laboon and triggers landing splash', () => {
+  vi.useFakeTimers()
+  const frames = new Map<number, FrameRequestCallback>()
+  let nextFrameId = 1
+  const page = buildPage()
+  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+    const id = nextFrameId++
+    frames.set(id, cb)
+    return id
+  })
+  vi.stubGlobal('cancelAnimationFrame', (id: number) => {
+    frames.delete(id)
+  })
+  const flushFrames = (now: number) => {
+    const queued = [...frames.entries()]
+    frames.clear()
+    for (const [, cb] of queued) cb(now)
+  }
+
+  const dispose = mountFlythrough(document, page.events)
+  const controller = getVoyageFlythrough(document)!
+  const runway = document.querySelector<HTMLElement>('[data-voyage-runway]')!
+  const viewport = document.querySelector<HTMLElement>('[data-voyage-viewport]')!
+  Object.defineProperty(runway, 'offsetHeight', { configurable: true, value: 900 })
+  runway.getBoundingClientRect = () => new DOMRect(0, -window.scrollY, 1200, 900)
+  expect(viewport.querySelector('.voyage-sunny-sail .voyage-ship-splash')).toBeTruthy()
+
+  const scrollAt = (position: number, now = 0) => {
+    vi.stubGlobal('scrollY', position)
+    window.dispatchEvent(new Event('scroll'))
+    flushFrames(now)
+  }
+
+  // Exact summit boundaries: 1.94 does not trigger, 1.95 does trigger, > 2.05 does not trigger
+  scrollAt(194)
+  vi.advanceTimersByTime(160)
+  flushFrames(500)
+  expect(page.scrollTo).not.toHaveBeenCalled()
+
+  // Jump past summit (> 2.05) does not trigger auto-descent
+  scrollAt(206)
+  vi.advanceTimersByTime(160)
+  flushFrames(600)
+  expect(page.scrollTo).not.toHaveBeenCalled()
+
+  // Starting from 1.95 (not < 1.95) does not trigger auto-descent
+  scrollAt(195)
+  scrollAt(200)
+  vi.advanceTimersByTime(160)
+  flushFrames(700)
+  expect(page.scrollTo).not.toHaveBeenCalled()
+
+  // Arrive at About (slot 1), then climb forward to Reverse Mountain summit (1.95)
+  // Also verifies scheduleAutoDescent clears pending dockTimer and deduplicates timer
+  scrollAt(100)
+  scrollAt(195)
+  // Second crossing within timer window does not restart the 160ms delay
+  vi.advanceTimersByTime(100)
+  scrollAt(190)
+  scrollAt(205)
+  vi.advanceTimersByTime(60)
+  flushFrames(1000)
+  expect(page.scrollTo).toHaveBeenLastCalledWith({ top: 205, behavior: 'instant' })
+  // Pending 180ms dockTimer was cleared by scheduleAutoDescent
+  vi.advanceTimersByTime(30)
+  expect(page.scrollTo).not.toHaveBeenCalledWith({ top: 200, behavior: 'smooth' })
+
+  // Scrolling while autoDescentActive is true does not schedule another auto-descent
+  scrollAt(100)
+  scrollAt(200)
+  vi.advanceTimersByTime(160)
+
+  flushFrames(1475)
+  expect(page.scrollTo).toHaveBeenLastCalledWith({ top: 252.5, behavior: 'instant' })
+
+  // Reaching the bottom completes auto-descent and triggers landing splash + shake
+  flushFrames(1950)
+  expect(page.scrollTo).toHaveBeenLastCalledWith({ top: 300, behavior: 'instant' })
+  expect(viewport.dataset.shipSplash).toBe('landing')
+
+  // Duplicate landing trigger while splash is active does not schedule a second timer
+  const setTimeoutSpy = vi.spyOn(window, 'setTimeout')
+  vi.advanceTimersByTime(400)
+  scrollAt(250)
+  scrollAt(300)
+  expect(setTimeoutSpy).not.toHaveBeenCalledWith(expect.any(Function), 820)
+  setTimeoutSpy.mockRestore()
+  vi.advanceTimersByTime(420)
+  expect(viewport.dataset.shipSplash).toBeUndefined()
+
+  // After completion, autoDescentActive is reset and exact upper boundary (2.05) triggers again
+  page.scrollTo.mockClear()
+  scrollAt(100)
+  scrollAt(205)
+  vi.advanceTimersByTime(180)
+  expect(page.scrollTo).not.toHaveBeenCalledWith({ top: 200, behavior: 'smooth' })
+  flushFrames(2200)
+  expect(page.scrollTo).toHaveBeenLastCalledWith({ top: 205, behavior: 'instant' })
+  flushFrames(3150)
+  expect(page.scrollTo).toHaveBeenLastCalledWith({ top: 300, behavior: 'instant' })
+  vi.advanceTimersByTime(820)
+  expect(viewport.dataset.shipSplash).toBeUndefined()
+
+  // Scrolling backward from Laboon (slot 3) to Ascent (slot 2) does NOT trap the user
+  page.scrollTo.mockClear()
+  scrollAt(200)
+  vi.advanceTimersByTime(500)
+  flushFrames(3000)
+  expect(page.scrollTo).not.toHaveBeenCalled()
+
+  // Exact landing splash boundaries
+  // 1) previousDepth < 1.95 -> 2.95 does not trigger
+  scrollAt(194)
+  scrollAt(295)
+  expect(viewport.dataset.shipSplash).toBeUndefined()
+  // 2) previousDepth >= 2.95 -> 3.00 does not trigger
+  scrollAt(300)
+  expect(viewport.dataset.shipSplash).toBeUndefined()
+  // 3) 2.50 -> 2.94 does not trigger
+  scrollAt(250)
+  scrollAt(294)
+  expect(viewport.dataset.shipSplash).toBeUndefined()
+  // 4) 2.50 -> 3.11 does not trigger
+  scrollAt(250)
+  scrollAt(311)
+  expect(viewport.dataset.shipSplash).toBeUndefined()
+  // 5) Rewinding from poster (slot 4) to Laboon (slot 3) does not trigger
+  scrollAt(400)
+  scrollAt(300)
+  expect(viewport.dataset.shipSplash).toBeUndefined()
+  // 6) Exact lower boundary 1.95 -> 2.95 triggers splash
+  scrollAt(195)
+  scrollAt(295)
+  expect(viewport.dataset.shipSplash).toBe('landing')
+  vi.advanceTimersByTime(820)
+  expect(viewport.dataset.shipSplash).toBeUndefined()
+  // 7) Exact upper boundary 2.94 -> 3.10 triggers splash
+  scrollAt(294)
+  scrollAt(310)
+  expect(viewport.dataset.shipSplash).toBe('landing')
+
+  // scrollToSlot cancels an in-flight auto-descent
+  scrollAt(100)
+  scrollAt(200)
+  vi.advanceTimersByTime(160)
+  flushFrames(4000)
+  page.scrollTo.mockClear()
+  controller.scrollToSlot(1, 'instant')
+  expect(page.scrollTo).toHaveBeenCalledTimes(1)
+  flushFrames(4500)
+  expect(page.scrollTo).toHaveBeenCalledTimes(1)
+
+  // dispose clears pending auto-descent timer and active splash timer
+  scrollAt(100)
+  scrollAt(200)
+  page.scrollTo.mockClear()
+  const clearTimeoutSpy = vi.spyOn(window, 'clearTimeout')
+  dispose()
+  expect(clearTimeoutSpy).toHaveBeenCalledTimes(3)
+  clearTimeoutSpy.mockRestore()
+  expect(viewport.dataset.shipSplash).toBeUndefined()
+  vi.advanceTimersByTime(1000)
+  flushFrames(6000)
+  expect(page.scrollTo).not.toHaveBeenCalled()
+})
+
+it('cancels Reverse Mountain auto-descent on touchstart or map open and handles absent intro or about', () => {
+  vi.useFakeTimers()
+  const frames = new Map<number, FrameRequestCallback>()
+  let nextFrameId = 1
+  const page = buildPage()
+  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+    const id = nextFrameId++
+    frames.set(id, cb)
+    return id
+  })
+  vi.stubGlobal('cancelAnimationFrame', (id: number) => {
+    frames.delete(id)
+  })
+  const flushFrames = (now: number) => {
+    const queued = [...frames.entries()]
+    frames.clear()
+    for (const [, cb] of queued) cb(now)
+  }
+
+  const dispose = mountFlythrough(document, page.events)
+  const runway = document.querySelector<HTMLElement>('[data-voyage-runway]')!
+  Object.defineProperty(runway, 'offsetHeight', { configurable: true, value: 900 })
+  runway.getBoundingClientRect = () => new DOMRect(0, -window.scrollY, 1200, 900)
+
+  const scrollAt = (position: number, now = 0) => {
+    vi.stubGlobal('scrollY', position)
+    window.dispatchEvent(new Event('scroll'))
+    flushFrames(now)
+  }
+
+  // Touchstart cancels pending auto-descent even if touch ends before the 160ms timer fires
+  scrollAt(100)
+  scrollAt(200)
+  document.body.dispatchEvent(Object.assign(new Event('touchstart', { bubbles: true }), { touches: [{ clientX: 50, clientY: 50 }] }))
+  document.body.dispatchEvent(Object.assign(new Event('touchcancel', { bubbles: true }), { touches: [], changedTouches: [] }))
+  vi.advanceTimersByTime(160)
+  flushFrames(1000)
+  expect(page.scrollTo).not.toHaveBeenCalled()
+
+  // Map open before summit prevents scheduling
+  document.documentElement.dataset.mapOpen = ''
+  scrollAt(100)
+  scrollAt(200)
+  vi.advanceTimersByTime(300)
+  flushFrames(1500)
+  expect(page.scrollTo).not.toHaveBeenCalled()
+  delete document.documentElement.dataset.mapOpen
+
+  // Map open cancels in-flight auto-descent and resets active state so a later crossing works
+  scrollAt(100)
+  scrollAt(200)
+  vi.advanceTimersByTime(160)
+  flushFrames(2000)
+  expect(page.scrollTo).toHaveBeenCalledTimes(1)
+  document.documentElement.dataset.mapOpen = ''
+  flushFrames(2500)
+  expect(page.scrollTo).toHaveBeenCalledTimes(1)
+  delete document.documentElement.dataset.mapOpen
+
+  scrollAt(100)
+  scrollAt(200)
+  vi.advanceTimersByTime(160)
+  flushFrames(2700)
+  expect(page.scrollTo).toHaveBeenCalledTimes(2)
+
+  dispose()
+
+  // Route without #about (ascentSlot === -1) never schedules auto-descent or landing splash
+  const noAbout = buildPage()
+  document.querySelector('#about')!.remove()
+  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+    const id = nextFrameId++
+    frames.set(id, cb)
+    return id
+  })
+  const disposeNoAbout = mountFlythrough(document, noAbout.events)
+  const noAboutRunway = document.querySelector<HTMLElement>('[data-voyage-runway]')!
+  const noAboutViewport = document.querySelector<HTMLElement>('[data-voyage-viewport]')!
+  Object.defineProperty(noAboutRunway, 'offsetHeight', { configurable: true, value: 600 })
+  noAboutRunway.getBoundingClientRect = () => new DOMRect(0, -window.scrollY, 1200, 600)
+  vi.stubGlobal('scrollY', 0)
+  window.dispatchEvent(new Event('scroll'))
+  flushFrames(3000)
+  vi.advanceTimersByTime(300)
+  flushFrames(3500)
+  expect(noAbout.scrollTo).not.toHaveBeenCalled()
+  expect(noAboutViewport.dataset.shipSplash).toBeUndefined()
+  disposeNoAbout()
 })

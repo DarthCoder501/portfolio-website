@@ -51,6 +51,7 @@ async function readViewportMotion(page: Page) {
       tilt: Number.parseFloat(style.getPropertyValue('--ship-tilt') || '0'),
       scale: Number.parseFloat(style.getPropertyValue('--ship-scale') || '1'),
       shipLayer: vp.dataset.shipLayer ?? null,
+      shipSplash: vp.dataset.shipSplash ?? null,
     }
   })
 }
@@ -87,12 +88,24 @@ test.describe('Reverse Mountain & Laboon Grand Line entrance', () => {
     }))
     expect(structure).toEqual({ sections: 5, h1: 1, h2: 4 })
 
-    // Slot 2: Reverse Mountain Ascent
+    // Slot 2 -> Slot 3: Entering Reverse Mountain climbs bottom-to-top, then automatically
+    // transitions into the descent waterfall and lands at Laboon with a splash + shake.
+    await page.evaluate(() => {
+      const vp = document.querySelector<HTMLElement>('[data-voyage-viewport]')!
+      let observedSplash = false
+      const observer = new MutationObserver(() => {
+        if (vp.dataset.shipSplash === 'landing') observedSplash = true
+      })
+      observer.observe(vp, { attributes: true, attributeFilter: ['data-ship-splash'] })
+      ;(window as unknown as Record<string, unknown>).__observedSplash = () => observedSplash
+      ;(window as unknown as Record<string, unknown>).__stopSplashObserver = () => observer.disconnect()
+    })
+
+    // Scroll once to Reverse Mountain Ascent (slot 2) — no second scroll needed!
     await scrollToDepth(page, 2)
     await expect(page.locator('[data-reverse-mountain="ascent"][data-stage-active]')).toHaveCount(1)
     await expect(page.locator('.log-pose-stage')).toHaveText('Reverse Mountain · Ascent')
     await expect(page.locator('.log-pose-cue')).toContainText('Twin Capes')
-    await page.waitForTimeout(350)
 
     const ascentMotion = await readViewportMotion(page)
     expect(ascentMotion.shipLayer).toBe('mountain')
@@ -113,12 +126,21 @@ test.describe('Reverse Mountain & Laboon Grand Line entrance', () => {
 
     await page.screenshot({ path: resolve(SHOT_DIR, '02-reverse-mountain-ascent.png') })
 
-    // Slot 3: Laboon & Twin Capes Grand Line Welcome
-    await scrollToDepth(page, 3)
-    await expect(page.locator('[data-reverse-mountain="laboon"][data-stage-active]')).toHaveCount(1)
+    // Automatically arrives at Slot 3 (Laboon & Twin Capes) without any additional scroll
+    await expect(page.locator('[data-reverse-mountain="laboon"][data-stage-active]')).toHaveCount(1, { timeout: 3000 })
+    await expect.poll(async () => (await readViewportMotion(page)).depth, { timeout: 3000 }).toBeCloseTo(3, 1)
     await expect(page.locator('.log-pose-stage')).toHaveText('Grand Line · Twin Capes')
     await expect(page.locator('.log-pose-cue')).toContainText('Bounty Board')
-    await page.waitForTimeout(350)
+
+    const sawLandingSplash = await page.evaluate(() => {
+      const result = (window as unknown as { __observedSplash: () => boolean }).__observedSplash()
+      ;(window as unknown as { __stopSplashObserver: () => void }).__stopSplashObserver()
+      return result
+    })
+    expect(sawLandingSplash).toBe(true)
+
+    // Wait for landing splash/shake to finish and settle cleanly
+    await expect.poll(async () => (await readViewportMotion(page)).shipSplash, { timeout: 2000 }).toBeNull()
 
     const laboonMotion = await readViewportMotion(page)
     expect(laboonMotion.shipLayer).toBe('mountain')
@@ -136,6 +158,11 @@ test.describe('Reverse Mountain & Laboon Grand Line entrance', () => {
     expect(laboonAxe.violations).toEqual([])
 
     await page.screenshot({ path: resolve(SHOT_DIR, '04-laboon-grand-line-welcome.png') })
+
+    // Rewinding back from Laboon (slot 3) to Ascent (slot 2) does not trap the user
+    await scrollToDepth(page, 2)
+    await page.waitForTimeout(350)
+    await expect(page.locator('[data-reverse-mountain="ascent"][data-stage-active]')).toHaveCount(1)
 
     // Slot 4: First Wanted Poster Island (sju-swe)
     await scrollToDepth(page, 4)
