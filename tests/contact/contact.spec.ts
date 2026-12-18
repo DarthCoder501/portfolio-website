@@ -88,3 +88,24 @@ test.describe('static contact', () => {
     await expect(panel).not.toContainText(/\d{3}[\s().-]*\d{3}[\s.-]*\d{4}/)
   })
 })
+
+test('C04-1+ late desktop layout preserves keyboard focus on Copy email', async ({ page }) => {
+  test.skip((page.viewportSize()?.width ?? 0) <= 768, 'Compact layout keeps native scrolling')
+  let release!: () => void
+  const ready = new Promise<void>(resolve => { release = resolve })
+  await page.route('**/assets/responsive-voyage-*.js', async route => {
+    await ready
+    await route.continue()
+  })
+  try {
+    await page.goto('/#contact')
+    const button = page.getByRole('button', { name: 'Copy email' })
+    await button.focus()
+    await expect(button).toBeFocused()
+    release()
+    await expect(page.locator('main')).toHaveAttribute('data-voyage-island', 'contact')
+    await expect(button).toBeFocused()
+  } finally {
+    release()
+  }
+})

@@ -941,3 +941,17 @@ it('cancels Reverse Mountain auto-descent on touchstart or map open and handles 
   expect(noAboutViewport.dataset.shipSplash).toBeUndefined()
   disposeNoAbout()
 })
+
+it('restores focus without scrolling when the desktop viewport reparents main', () => {
+  const { events } = buildPage()
+  const button = document.createElement('button')
+  document.querySelector('#intro')!.append(button)
+  button.focus()
+  const focus = vi.spyOn(button, 'focus')
+  const dispose = mountResponsiveVoyage(document, events)
+  expect(document.activeElement).toBe(button)
+  expect(focus).toHaveBeenCalledWith({ preventScroll: true })
+  window.dispatchEvent(new Event('resize'))
+  expect(focus).toHaveBeenCalledTimes(1)
+  dispose()
+})
