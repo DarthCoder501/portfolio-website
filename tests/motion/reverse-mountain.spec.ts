@@ -52,6 +52,8 @@ async function readViewportMotion(page: Page) {
       scale: Number.parseFloat(style.getPropertyValue('--ship-scale') || '1'),
       shipLayer: vp.dataset.shipLayer ?? null,
       shipSplash: vp.dataset.shipSplash ?? null,
+      climbOffset: Number.parseFloat(getComputedStyle(vp.querySelector('.voyage-sunny-sail')!).translate.split(' ')[1] ?? '0'),
+      canalRise: Number.parseFloat(style.getPropertyValue('--rm-canal-rise')),
     }
   })
 }
@@ -101,13 +103,18 @@ test.describe('Reverse Mountain & Laboon Grand Line entrance', () => {
       ;(window as unknown as Record<string, unknown>).__stopSplashObserver = () => observer.disconnect()
     })
 
-    // Scroll once to Reverse Mountain Ascent (slot 2) — no second scroll needed!
-    await scrollToDepth(page, 2)
+    // Navigate once from East Blue. The plaque stays docked during the climb.
+    await page.keyboard.press('ArrowDown')
     await expect(page.locator('[data-reverse-mountain="ascent"][data-stage-active]')).toHaveCount(1)
     await expect(page.locator('.log-pose-stage')).toHaveText('Reverse Mountain · Ascent')
     await expect(page.locator('.log-pose-cue')).toContainText('Twin Capes')
 
+    const viewport = page.locator('[data-voyage-viewport]')
+    await expect(viewport).toHaveAttribute('data-ship-climbing', '')
+    await expect.poll(async () => (await readViewportMotion(page)).depth).toBeCloseTo(2, 2)
     const ascentMotion = await readViewportMotion(page)
+    expect(ascentMotion.canalRise).toBeGreaterThan(120)
+    expect(ascentMotion.climbOffset).toBeGreaterThan(ascentMotion.canalRise * 0.85)
     expect(ascentMotion.shipLayer).toBe('mountain')
     expect(ascentMotion.tilt).toBeLessThanOrEqual(-20)
     expect(ascentMotion.tilt).toBeGreaterThanOrEqual(-30)
@@ -118,13 +125,24 @@ test.describe('Reverse Mountain & Laboon Grand Line entrance', () => {
     const ascentPlaqueBox = await requireBox(ascentPlaque)
     expect(boxesOverlap(ascentShipBox, ascentPlaqueBox, 4)).toBe(false)
 
+    await page.screenshot({ path: resolve(SHOT_DIR, '02-reverse-mountain-base.png') })
+
     const ascentAxe = await new AxeBuilder({ page })
       .include('[data-reverse-mountain="ascent"]')
       .withRules(['color-contrast'])
       .analyze()
     expect(ascentAxe.violations).toEqual([])
 
-    await page.screenshot({ path: resolve(SHOT_DIR, '02-reverse-mountain-ascent.png') })
+    await expect.poll(async () => (await readViewportMotion(page)).climbOffset, { timeout: 6000 })
+      .toBeLessThan(ascentMotion.canalRise * 0.55)
+    expect((await readViewportMotion(page)).climbOffset).toBeGreaterThan(ascentMotion.canalRise * 0.30)
+    await expect(page.locator('[data-reverse-mountain="ascent"][data-stage-active]')).toHaveCount(1)
+    expect(boxesOverlap(await requireBox(shipImg), await requireBox(ascentPlaque), 4)).toBe(false)
+    await page.screenshot({ path: resolve(SHOT_DIR, '02-reverse-mountain-mid-climb.png') })
+
+    await expect.poll(async () => (await readViewportMotion(page)).climbOffset, { timeout: 6500 })
+      .toBeLessThan(ascentMotion.canalRise * 0.05)
+    await page.screenshot({ path: resolve(SHOT_DIR, '02-reverse-mountain-summit.png') })
 
     // Automatically arrives at Slot 3 (Laboon & Twin Capes) without any additional scroll
     await expect(page.locator('[data-reverse-mountain="laboon"][data-stage-active]')).toHaveCount(1, { timeout: 3000 })
@@ -219,46 +237,14 @@ test.describe('Reverse Mountain & Laboon Grand Line entrance', () => {
     expect(errors).toEqual([])
   })
 
-  test('mobile 390x844 stacks Reverse Mountain & Laboon cleanly without clipping or overlap', async ({ page }, info) => {
+  test('mobile keeps the scrollable portfolio layout without desktop flythrough', async ({ page }, info) => {
     test.skip(info.project.name !== 'iphone', 'Mobile layout check runs on iPhone 13 WebKit')
-    const errors: string[] = []
-    page.on('pageerror', (err) => errors.push(err.message))
-
     await page.goto('/#about')
-    await waitForFlythroughReady(page)
-
-    // Ascent check on mobile
-    await scrollToDepth(page, 2)
-    await expect(page.locator('[data-reverse-mountain="ascent"][data-stage-active]')).toHaveCount(1)
-    await page.waitForTimeout(350)
-
-    const ascentOverflow = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
-    expect(ascentOverflow).toBe(true)
-
-    const ascentSceneBox = await requireBox(page.locator('[data-reverse-mountain="ascent"] .rm-scene'))
-    const ascentPlaqueBox = await requireBox(page.locator('[data-reverse-mountain="ascent"] .rm-plaque'))
-    expect(boxesOverlap(ascentSceneBox, ascentPlaqueBox, 2)).toBe(false)
-    expect(ascentPlaqueBox.x).toBeGreaterThanOrEqual(0)
-    expect(ascentPlaqueBox.x + ascentPlaqueBox.width).toBeLessThanOrEqual(390)
-
-    // Laboon check on mobile
-    await scrollToDepth(page, 3)
-    await expect(page.locator('[data-reverse-mountain="laboon"][data-stage-active]')).toHaveCount(1)
-    await page.waitForTimeout(350)
-
-    const laboonOverflow = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
-    expect(laboonOverflow).toBe(true)
-
-    const laboonSceneBox = await requireBox(page.locator('[data-reverse-mountain="laboon"] .rm-scene'))
-    const laboonPlaqueBox = await requireBox(page.locator('[data-reverse-mountain="laboon"] .rm-plaque'))
-    expect(boxesOverlap(laboonSceneBox, laboonPlaqueBox, 2)).toBe(false)
-    expect(laboonPlaqueBox.x).toBeGreaterThanOrEqual(0)
-    expect(laboonPlaqueBox.x + laboonPlaqueBox.width).toBeLessThanOrEqual(390)
-    expect(laboonPlaqueBox.y + laboonPlaqueBox.height).toBeLessThanOrEqual(844)
-
-    await expect.poll(async () => (await readViewportMotion(page)).depth).toBeCloseTo(3, 1)
-    const clip = await page.evaluate(() => ({ x: 0, y: window.scrollY, width: innerWidth, height: innerHeight }))
-    await page.screenshot({ path: resolve(SHOT_DIR, '06-mobile-reverse-mountain-laboon.png'), fullPage: true, clip, scale: 'css' })
-    expect(errors).toEqual([])
+    await expect(page.locator('html')).toHaveAttribute('data-voyage-mobile', 'true')
+    await expect(page.locator('[data-reverse-mountain]')).toHaveCount(0)
+    await expect(page.locator('#about h2')).toBeInViewport()
+    const hasNoOverflow = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
+    expect(hasNoOverflow).toBe(true)
+    await page.screenshot({ path: resolve(SHOT_DIR, '06-mobile-east-blue.png'), scale: 'css' })
   })
 })
