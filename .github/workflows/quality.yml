@@ -1,7 +1,7 @@
 name: Portfolio quality
 on:
   pull_request:
-    branches: [integration/portfolio-v1]
+    branches: [integration/portfolio-v1, main]
   push:
     branches: [integration/portfolio-v1]
 

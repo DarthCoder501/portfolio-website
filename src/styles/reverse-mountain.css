@@ -55,6 +55,23 @@ main[data-voyage-flythrough] [data-voyage-stage].rm-stage {
   inset-block-start: 20%;
 }
 
+/* Keep the ship near the canal mouth as the mountain comes into view. */
+.voyage-sunny-sail {
+  --rm-distance-to-ascent: calc(var(--rm-ascent-slot) - var(--voyage-depth));
+  --rm-approach: clamp(0, calc(1.1 - 2 * var(--rm-distance-to-ascent)), 1);
+  --rm-before-dock: clamp(0, calc((var(--rm-distance-to-ascent) - 0.05) * 1000), 1);
+  translate: 0 calc(var(--rm-canal-rise) * var(--rm-approach) * var(--rm-before-dock));
+}
+
+.voyage-viewport[data-ship-climbing] .voyage-sunny-sail {
+  animation: rm-ship-climb var(--rm-ascent-duration) ease-in-out both;
+}
+
+@keyframes rm-ship-climb {
+  from { translate: 0 var(--rm-canal-rise); }
+  to { translate: 0 0; }
+}
+
 .rm-ship-anchor--laboon {
   inset-inline-start: 26%;
   inset-block-start: 73%;
