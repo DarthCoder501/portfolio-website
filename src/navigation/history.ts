@@ -102,7 +102,12 @@ export function mount({ root, events }: EnhancementContext) {
         if (doc.activeElement === section) heading.focus({ preventScroll: true })
       })
     }, options)
-    jump(initial, heading, 'hash')
+    const active = doc.activeElement
+    if (!active || active === doc.body || active === section) {
+      jump(initial, heading, 'hash')
+    } else {
+      events.emit('route:select', { islandId: initial, source: 'hash' })
+    }
   }
 
   return { dispose() {

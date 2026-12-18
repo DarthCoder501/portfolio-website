@@ -30,7 +30,14 @@ test('C04-1+ keyboard activation writes the exact address before announcing succ
   await page.goto('/#contact')
   const panel = page.locator('#contact')
   const button = panel.getByRole('button', { name: 'Copy email' })
+  // Exercise clipboard timing after startup. The late-layout test covers focus during mount.
+  if (await page.evaluate(() => matchMedia('(max-width: 48rem)').matches)) {
+    await expect(page.locator('html')).toHaveAttribute('data-voyage-mobile', 'true')
+  } else {
+    await expect(page.locator('main')).toHaveAttribute('data-voyage-island', 'contact')
+  }
   await button.focus()
+  await expect(button).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(page.locator('body')).toHaveAttribute('data-written', email)
   await expect(panel.getByRole('status')).toHaveText('')
@@ -87,4 +94,29 @@ test.describe('static contact', () => {
     await expect(panel.locator('a[href^="tel:"]')).toHaveCount(0)
     await expect(panel).not.toContainText(/\d{3}[\s().-]*\d{3}[\s.-]*\d{4}/)
   })
+})
+
+test('C04-1+ late desktop layout preserves keyboard focus on Copy email', async ({ page }) => {
+  test.skip((page.viewportSize()?.width ?? 0) <= 768, 'Compact layout keeps native scrolling')
+  let release!: () => void
+  const ready = new Promise<void>(resolve => { release = resolve })
+  const bundle = '**/assets/responsive-voyage-*.js'
+  const requested = page.waitForRequest(bundle)
+  await page.route(bundle, async route => {
+    await ready
+    await route.continue()
+  })
+  try {
+    await page.goto('/#contact')
+    await requested
+    await expect(page.locator('#contact-heading')).toBeFocused()
+    const button = page.getByRole('button', { name: 'Copy email' })
+    await button.focus()
+    await expect(button).toBeFocused()
+    release()
+    await expect(page.locator('main')).toHaveAttribute('data-voyage-island', 'contact')
+    await expect(button).toBeFocused()
+  } finally {
+    release()
+  }
 })

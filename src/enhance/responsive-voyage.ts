@@ -14,7 +14,11 @@ export function mountFlythrough(doc: Document, events: VoyageEventBus) {
     else delete doc.documentElement.dataset.voyageMobile
 
     if (!mobile && !reduced) {
-      desktop ??= mountDesktop(doc, events)
+      if (desktop) return
+      // Moving main into the desktop viewport detaches its focused descendant.
+      const focused = doc.querySelector<HTMLElement>('main :focus')
+      desktop = mountDesktop(doc, events)
+      focused?.focus({ preventScroll: true })
     } else if (desktop) {
       desktop()
       desktop = undefined

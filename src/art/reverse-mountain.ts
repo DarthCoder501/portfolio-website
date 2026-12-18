@@ -396,7 +396,7 @@ export function buildReverseMountainStage(doc: Document): HTMLElement {
     eyebrow: 'Red Line · Reverse Mountain',
     title: 'Climbing Reverse Mountain',
     copy: 'Riding the upward current through the Twin Capes canal to enter the Grand Line.',
-    cue: 'Scroll down ↓ to crest the summit',
+    cue: 'Riding the current over the summit to Twin Capes…',
   })
 
   layout.append(scene, plaque)
