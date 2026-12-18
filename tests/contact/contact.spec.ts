@@ -100,12 +100,16 @@ test('C04-1+ late desktop layout preserves keyboard focus on Copy email', async 
   test.skip((page.viewportSize()?.width ?? 0) <= 768, 'Compact layout keeps native scrolling')
   let release!: () => void
   const ready = new Promise<void>(resolve => { release = resolve })
-  await page.route('**/assets/responsive-voyage-*.js', async route => {
+  const bundle = '**/assets/responsive-voyage-*.js'
+  const requested = page.waitForRequest(bundle)
+  await page.route(bundle, async route => {
     await ready
     await route.continue()
   })
   try {
     await page.goto('/#contact')
+    await requested
+    await expect(page.locator('#contact-heading')).toBeFocused()
     const button = page.getByRole('button', { name: 'Copy email' })
     await button.focus()
     await expect(button).toBeFocused()
