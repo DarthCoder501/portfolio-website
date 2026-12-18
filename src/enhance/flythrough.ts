@@ -245,6 +245,7 @@ export function mountFlythrough(root: Document, events: VoyageEventBus) {
   const listeners = new AbortController()
   const ascentSlot = stages.findIndex(stage => stage.stageKind === 'reverse-mountain-ascent')
   const laboonSlot = ascentSlot + 1
+  const ascentEntry = ascentSlot - 0.05
   const ascentAnchor = stages[ascentSlot]?.shipAnchor
   // The 30-word plaque takes about eight seconds to read.
   const ASCENT_DURATION_MS = 8000
@@ -453,22 +454,22 @@ export function mountFlythrough(root: Document, events: VoyageEventBus) {
       doc.dispatchEvent(new CustomEvent<VoyageProgressDetail>('voyage:progress', { detail }))
     }
 
-    if (autoDescentTimer && (currentDepth < ascentSlot - 0.05 || currentDepth > ascentSlot + 0.05)) {
+    const atAscentDock = currentDepth >= ascentEntry && currentDepth <= ascentSlot + 0.05
+    if (autoDescentTimer && !atAscentDock) {
       cancelAutoDescent()
       scheduleDock()
     }
 
     if (
       !autoDescentActive
-      && previousDepth < ascentSlot - 0.05
-      && currentDepth >= ascentSlot - 0.05
-      && currentDepth <= ascentSlot + 0.05
+      && previousDepth < ascentEntry
+      && atAscentDock
     ) {
       scheduleAutoDescent()
     }
 
     if (
-      previousDepth >= ascentSlot - 0.05
+      previousDepth >= ascentEntry
       && previousDepth < laboonSlot - 0.05
       && currentDepth >= laboonSlot - 0.05
       && currentDepth <= laboonSlot + 0.1

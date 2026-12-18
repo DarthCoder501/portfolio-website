@@ -8,7 +8,7 @@ import type { ProjectSelectionChange } from '../../src/motion/project-selection'
 
 const names = ['TheOneRec', 'Rotation', 'JohnnyCheck']
 const tick = async () => { await Promise.resolve(); await Promise.resolve() }
-afterEach(() => { vi.unstubAllGlobals(); document.documentElement.removeAttribute('data-map-open') })
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); document.documentElement.removeAttribute('data-map-open') })
 
 function setup(gestureFirst = false) {
   vi.stubGlobal('CSS', { supports: (condition: string) => condition === 'rotate: calc(sin(0deg) * 1deg)' })
@@ -83,8 +83,10 @@ test('M08 adapter · late mount and clean disposal restore touchAction', async (
 })
 
 test('small trackpad deltas accumulate into one step in either direction', () => {
+  vi.useFakeTimers({ toFake: ['performance'] })
   const t = setup()
   const scroll = (deltaX: number) => {
+    vi.advanceTimersByTime(16)
     t.stage.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaX }))
   }
   for (let i = 0; i < 6; i++) scroll(4)

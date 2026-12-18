@@ -729,12 +729,14 @@ it('automatically descends from Reverse Mountain summit to Laboon and triggers l
   vi.advanceTimersByTime(160)
   flushFrames(500)
   expect(page.scrollTo).not.toHaveBeenCalled()
+  expect(viewport.dataset.shipClimbing).toBeUndefined()
 
   // Jump past summit (> 2.05) does not trigger auto-descent
   scrollAt(206)
   vi.advanceTimersByTime(160)
   flushFrames(600)
   expect(page.scrollTo).not.toHaveBeenCalled()
+  expect(viewport.dataset.shipClimbing).toBeUndefined()
 
   // Starting from 1.95 (not < 1.95) does not trigger auto-descent
   scrollAt(195)
@@ -742,9 +744,12 @@ it('automatically descends from Reverse Mountain summit to Laboon and triggers l
   vi.advanceTimersByTime(160)
   flushFrames(700)
   expect(page.scrollTo).not.toHaveBeenCalled()
+  expect(viewport.dataset.shipClimbing).toBeUndefined()
 
   // Leaving the dock by scrolling in either direction cancels the automatic trip.
   scrollAt(100)
+  scrollAt(195)
+  expect(viewport.dataset.shipClimbing).toBe('')
   scrollAt(195)
   expect(viewport.dataset.shipClimbing).toBe('')
   scrollAt(194)
@@ -760,6 +765,7 @@ it('automatically descends from Reverse Mountain summit to Laboon and triggers l
   scrollAt(100)
   scrollAt(195)
   scrollAt(205)
+  expect(viewport.dataset.shipClimbing).toBe('')
   vi.advanceTimersByTime(7999)
   flushFrames(999)
   expect(page.scrollTo).not.toHaveBeenCalled()
