@@ -764,9 +764,11 @@ it('automatically descends from Reverse Mountain summit to Laboon and triggers l
   // A fresh arrival starts a full eight-second climb and clears pending docking.
   scrollAt(100)
   scrollAt(195)
+  vi.advanceTimersByTime(180)
+  expect(page.scrollTo).not.toHaveBeenCalled()
   scrollAt(205)
   expect(viewport.dataset.shipClimbing).toBe('')
-  vi.advanceTimersByTime(7999)
+  vi.advanceTimersByTime(7819)
   flushFrames(999)
   expect(page.scrollTo).not.toHaveBeenCalled()
   expect(viewport.dataset.shipClimbing).toBe('')
@@ -918,10 +920,11 @@ it('cancels Reverse Mountain auto-descent on touchstart or map open and handles 
   flushFrames(1000)
   expect(page.scrollTo).not.toHaveBeenCalled()
 
-  // Map open before summit prevents scheduling
+  // Map open before summit prevents the climb from starting.
   document.documentElement.dataset.mapOpen = ''
   scrollAt(100)
   scrollAt(200)
+  expect(document.querySelector('[data-ship-climbing]')).toBeNull()
   vi.advanceTimersByTime(300)
   flushFrames(1500)
   expect(page.scrollTo).not.toHaveBeenCalled()
