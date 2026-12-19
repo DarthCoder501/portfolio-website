@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="146" viewBox="0 0 200 146">
+<g stroke="#665748" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+<path fill="#eee1c4" d="M48 151 Q46 98 54 58 Q62 32 100 31 Q138 32 146 58 Q154 98 152 151Z"/>
+<path fill="#eee1c4" d="M22 151 Q35 123 78 114 L100 111 122 114 Q165 123 178 151Z"/>
+<path fill="#eee1c4" d="M84 114 L100 138 L116 114Z"/>
+<path fill="#eee1c4" d="M76 114 L91 141 L100 128 L109 141 L124 114 L115 111 L100 124 L85 111Z"/>
+<path fill="#eee1c4" d="M87 100 L85 117 L100 131 L115 117 L113 100Z"/>
+<path fill="#eee1c4" d="M71 60 Q70 89 83 103 Q100 114 117 103 Q130 89 129 60 Q100 48 71 60Z"/>
+<path fill="#eee1c4" d="M58 118 Q54 88 61 56 Q72 41 100 41 Q128 41 139 56 Q146 88 142 118 L128 112 Q132 86 128 63 Q113 62 97 50 Q88 64 72 65 Q68 86 72 112Z"/>
+<path fill="none" stroke="#665748" d="M62 72 Q59 90 64 106 M138 72 Q141 90 136 106"/>
+<path fill="#eee1c4" d="M67 43 L74 15 Q100 9 126 15 L133 43Z"/>
+<path fill="#eee1c4" d="M67 35 Q100 42 133 35 L134 42 Q100 49 66 42Z"/>
+<path fill="#eee1c4" d="M27 42 Q64 56 100 50 Q136 56 173 42 Q146 50 100 43 Q54 50 27 42Z"/>
+<path fill="none" d="M77 77 Q84 72 92 77 M108 77 Q116 72 123 77"/>
+<path fill="none" stroke="#665748" stroke-width="4.4" d="M84 79 h1 M115 79 h1"/>
+<path fill="none" d="M78 70 Q84 67 91 69 M109 69 Q116 67 122 70 M100 77 L98 89 L102 90"/>
+<path fill="none" d="M90 98 Q100 104 110 97"/>
+</g></svg>

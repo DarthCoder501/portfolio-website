@@ -22,6 +22,8 @@ Sizes below are SVG viewBox dimensions and bytes on disk / gzip bytes from Node 
 | Nami | Bounty Board · Quartermaster | `posters/acm-{sketch,color}.svg` | 907 / 467, 907 / 486 |
 | Usopp | Bounty Board · Chapter Captain | `posters/gdg-{sketch,color}.svg` | 1046 / 515, 1046 / 536 |
 | Sanji | Bounty Board · Risk Classifier | `posters/guardian-{sketch,color}.svg` | 893 / 460, 893 / 482 |
+| Tony Tony Chopper | Bounty Board · Pipeline Navigator | `posters/ms-transverse-{sketch,color}.svg` | 1521 / 639, 1521 / 690 |
+| Nico Robin | Bounty Board · Grand Architect | `posters/capital-one-{sketch,color}.svg` | 1439 / 585, 1439 / 637 |
 | Tony Tony Chopper | Departure | `islands/chopper.svg` | 953 / 506 |
 | Nico Robin | East Blue | `islands/robin.svg` | 890 / 482 |
 | Franky | Bounty Board island frame | `islands/franky.svg` | 870 / 474 |
