@@ -10,9 +10,11 @@ const pairs = [
   ['acm', 'Nami'],
   ['gdg', 'Usopp'],
   ['guardian', 'Sanji'],
+  ['ms-transverse', 'Tony Tony Chopper'],
+  ['capital-one', 'Nico Robin'],
 ] as const
 
-test('V03-1+ portrait files, vector layer registration, and credits match the first five Straw Hats', () => {
+test('V03-1+ portrait files, vector layer registration, and credits match all seven Straw Hats', () => {
   expect(readdirSync(artDir).sort()).toEqual(pairs.flatMap(([id]) => [`${id}-color.svg`, `${id}-sketch.svg`]).sort())
   for (const [id, character] of pairs) {
     const color = readFileSync(new URL(`${id}-color.svg`, artDir), 'utf8')
@@ -25,11 +27,11 @@ test('V03-1+ portrait files, vector layer registration, and credits match the fi
 })
 
 for (const colorScheme of ['light', 'dark'] as const) {
-  test(`V03-1+ registered portraits, contrast, and employer hierarchy in ${colorScheme}`, async ({ page }) => {
+  test(`V03-1+ registered portraits, equal margins, contrast, and employer hierarchy in ${colorScheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme })
     await page.goto('/')
     const cards = page.locator('[data-poster]')
-    await expect(cards).toHaveCount(5)
+    await expect(cards).toHaveCount(7)
     for (const card of await cards.all()) {
       const images = card.locator('img')
       await expect(images).toHaveCount(2)
@@ -40,12 +42,31 @@ for (const colorScheme of ['light', 'dark'] as const) {
       const singleLine = await card.getByText('WANTED', { exact: true }).evaluate(el =>
         el.clientHeight <= Math.ceil(parseFloat(getComputedStyle(el).lineHeight)))
       expect(singleLine).toBe(true)
+      const geometry = await card.evaluate((el) => {
+        const sheet = el.querySelector<HTMLElement>('.wanted-sheet')!
+        const dossier = el.querySelector<HTMLElement>('.poster-dossier')!
+        const bounty = el.querySelector<HTMLElement>('.wanted-bounty')!
+        const core = el.querySelector<HTMLElement>('.wanted-ledger-core')!
+        const sheetStyle = getComputedStyle(sheet)
+        const dossierStyle = getComputedStyle(dossier)
+        return {
+          sheetPaddingEqual: Math.abs(parseFloat(sheetStyle.paddingLeft) - parseFloat(sheetStyle.paddingRight)) <= 1,
+          dossierPaddingEqual: Math.abs(parseFloat(dossierStyle.paddingLeft) - parseFloat(dossierStyle.paddingRight)) <= 1,
+          bountyFits: bounty.scrollWidth <= core.clientWidth + 1,
+        }
+      })
+      expect(geometry).toEqual({
+        sheetPaddingEqual: true,
+        dossierPaddingEqual: true,
+        bountyFits: true,
+      })
       await expect(card.getByRole('heading')).toBeVisible()
     }
     expect((await new AxeBuilder({ page }).include('#experience').withRules(['color-contrast']).analyze()).violations).toEqual([])
-    await expect(cards.last().locator('data')).toHaveText('1,500,000,000')
-    await expect(cards.last().getByRole('heading')).toHaveText('Guardian Life · AI/ML Engineering Intern')
-    await expect(cards.last().getByRole('list')).toContainText('Improved F1 by 10%')
+    await expect(cards.last().locator('data')).toHaveText('3,000,000,000')
+    await expect(cards.last().getByRole('heading')).toHaveText('Capital One · Incoming Software Engineering Intern')
+    await expect(cards.last().locator('.dossier-dates')).toContainText('Richmond, VA')
+    await expect(cards.last().getByRole('list')).toContainText('Richmond, VA for Summer 2027')
   })
 }
 
@@ -54,7 +75,7 @@ test('V03-1− missing artwork at 200% zoom retains readable facts with no dupli
   await page.setViewportSize({ width: 640, height: 800 })
   await page.goto('/')
   await page.locator('html').evaluate(el => { el.style.zoom = '2' })
-  await expect(page.locator('[data-poster]')).toHaveCount(5)
+  await expect(page.locator('[data-poster]')).toHaveCount(7)
   for (const card of await page.locator('[data-poster]').all()) {
     await expect(card.getByRole('img')).toHaveCount(0)
     expect(await card.locator('img').evaluateAll(els => els.every(el => (el as HTMLImageElement).naturalWidth === 0))).toBe(true)
