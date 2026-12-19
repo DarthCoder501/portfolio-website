@@ -1,6 +1,6 @@
 import { defineAwards, defineRoles } from './schema'
 
-/** Source order is preserved: ACM precedes GDG (shared May 2026 start). Capital One and the 500M/3B rungs stay reserved. */
+/** Source order is preserved: ACM precedes GDG (shared May 2026 start), followed by Guardian Life and upcoming 2027 internships across all seven BOUNTY_LADDER rungs (30M through 3B). */
 export function roles() {
   return defineRoles([
   { id: 'sju-swe', employer: 'St. John’s', role: 'Software Engineering Intern', dates: 'Dec 2024–May 2026', epithet: 'The Scholar’s Shipwright', bounty: '30M',
@@ -11,8 +11,12 @@ export function roles() {
     highlights: ['Sponsorships grew the annual budget 60% and funded 20+ events.', '10+ workshops and a 15% increase in repeat attendance.'] },
   { id: 'gdg', employer: 'GDG', role: 'President', dates: 'May 2026', epithet: 'The Chapter Captain', bounty: '400M',
     highlights: ['Secured official GDG North America chapter status and ran weekly Gemini API, Google Cloud and Vertex AI workshops.'] },
-  { id: 'guardian', employer: 'Guardian Life', role: 'AI/ML Engineering Intern', dates: 'May–Aug 2026', epithet: 'The Risk Classifier', bounty: '1.5B',
+  { id: 'guardian', employer: 'Guardian Life', role: 'AI/ML Engineering Intern', dates: 'May–Aug 2026', epithet: 'The Risk Classifier', bounty: '500M',
     highlights: ['Improved F1 by 10% on a production XGBOrdinal model across 4,000+ annual underwriting cases.', 'Architected a technology governance platform with a four-person intern team. It streamlined five manual review workflows and saved about 150 engineering hours a year.'] },
+  { id: 'ms-transverse', employer: 'MS Transverse', role: 'Incoming Data Engineering Intern', dates: 'Jan. 2027 – May. 2027 · New York, NY', epithet: 'The Pipeline Navigator', bounty: '1.5B',
+    highlights: ['Incoming Data Engineering Intern in New York, NY for Spring 2027.', 'Joining the data engineering team to build reliable analytics pipelines and data infrastructure.'] },
+  { id: 'capital-one', employer: 'Capital One', role: 'Incoming Software Engineering Intern', dates: 'Jun. 2027 – Aug. 2027 · Richmond, VA', epithet: 'The Grand Architect', bounty: '3B',
+    highlights: ['Incoming Software Engineering Intern in Richmond, VA for Summer 2027.', 'Joining the software engineering organization to design and ship production systems at scale.'] },
 ])
 }
 export const ROLES = roles()

@@ -9,3 +9,5 @@ Original vector drawings created for this portfolio after Eiichiro Oda’s *ONE 
 | acm | acm-sketch.svg, acm-color.svg | Nami | The Quartermaster | Original vector portrait after Eiichiro Oda’s ONE PIECE design (Shueisha / Toei Animation) |
 | gdg | gdg-sketch.svg, gdg-color.svg | Usopp | The Chapter Captain | Original vector portrait after Eiichiro Oda’s ONE PIECE design (Shueisha / Toei Animation) |
 | guardian | guardian-sketch.svg, guardian-color.svg | Sanji | The Risk Classifier | Original vector portrait after Eiichiro Oda’s ONE PIECE design (Shueisha / Toei Animation) |
+| ms-transverse | ms-transverse-sketch.svg, ms-transverse-color.svg | Tony Tony Chopper | The Pipeline Navigator | Original vector portrait after Eiichiro Oda’s ONE PIECE design (Shueisha / Toei Animation) |
+| capital-one | capital-one-sketch.svg, capital-one-color.svg | Nico Robin | The Grand Architect | Original vector portrait after Eiichiro Oda’s ONE PIECE design (Shueisha / Toei Animation) |

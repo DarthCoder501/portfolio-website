@@ -116,7 +116,7 @@ test('desktop hint displays equal left/top margins, resists graze & scroll, dims
   }
 
   const allHints = page.locator('.poster-ink-hint')
-  await expect(allHints).toHaveCount(5)
+  await expect(allHints).toHaveCount(7)
   for (const el of await allHints.all()) {
     await expect(el).toHaveAttribute('data-poster-ink-hint', 'dismissed')
   }
@@ -154,15 +154,15 @@ test('hint stays hidden under prefers-reduced-motion and runtime data-motion="re
   await expect(firstHint).toBeHidden()
 })
 
-test('all five Straw Hat portraits maintain equal margins and clear faces', async ({ page }, info) => {
+test('all seven Straw Hat portraits maintain equal margins and clear faces', async ({ page }, info) => {
   test.skip(info.project.name === 'iphone', 'Desktop multi-poster geometry test')
 
   await page.goto('/#experience')
-  for (const posterId of ['sju-swe', 'sju-ml', 'acm', 'gdg', 'guardian'] as const) {
+  for (const posterId of ['sju-swe', 'sju-ml', 'acm', 'gdg', 'guardian', 'ms-transverse', 'capital-one'] as const) {
     const { portrait, hint } = await waitForPosterStage(page, posterId)
     await expect(hint).toHaveAttribute('data-poster-ink-hint', 'visible')
     await assertEqualPortraitMargins(portrait, hint)
-    if (posterId !== 'guardian') {
+    if (posterId !== 'capital-one') {
       await page.keyboard.press('ArrowDown')
     }
   }
