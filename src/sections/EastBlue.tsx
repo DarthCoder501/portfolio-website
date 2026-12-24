@@ -14,8 +14,8 @@ export function EastBlue({ stop }: { readonly stop: RouteStop }) {
       <div className="east-blue-body">
         <p>
           Hello there! I’m Joshua, a CS student at St. John’s University who loves building things that make a difference
-          with machine learning, data, and software engineering. Currently, I’m an incoming Data Engineering Intern at
-          MS Transverse and an incoming Software Engineering Intern at Capital One, after previously interning as an
+          with machine learning, data, and software engineering. Currently, I’m an incoming Software Engineering Intern
+          at Capital One, after previously interning as an
           AI/ML Engineering Intern at Guardian Life.
         </p>
         <p>

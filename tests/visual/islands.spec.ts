@@ -12,7 +12,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme })
     await page.goto('/')
     const posters = page.locator('#experience [data-poster-portrait]')
-    const art = ['sju-swe', 'sju-ml', 'acm', 'gdg', 'guardian', 'ms-transverse', 'capital-one'].map(id => posters.locator(`img[src$="/${id}-sketch.svg"]`))
+    const art = ['sju-swe', 'sju-ml', 'acm', 'gdg', 'guardian', 'capital-one'].map(id => posters.locator(`img[src$="/${id}-sketch.svg"]`))
     art.push(page.locator('#intro picture[data-art-slot="voyage"] img'))
     for (const [stop, name] of stops) {
       const portrait = page.locator(`#${stop} .island-portrait`)

@@ -27,16 +27,12 @@ const SOURCE = [
     'Improved F1 by 10% on a production XGBOrdinal model across 4,000+ annual underwriting cases.',
     'Architected a technology governance platform with a four-person intern team. It streamlined five manual review workflows and saved about 150 engineering hours a year.',
   ]],
-  ['MS Transverse · Incoming Data Engineering Intern', 'Jan. 2027 – May. 2027 · New York, NY', 'The Pipeline Navigator', '1.5B', [
-    'Incoming Data Engineering Intern in New York, NY for Spring 2027.',
-    'Joining the data engineering team to build reliable analytics pipelines and data infrastructure.',
-  ]],
   ['Capital One · Incoming Software Engineering Intern', 'Jun. 2027 – Aug. 2027 · Richmond, VA', 'The Grand Architect', '3B', [
     'Incoming Software Engineering Intern in Richmond, VA for Summer 2027.',
     'Joining the software engineering organization to design and ship production systems at scale.',
   ]],
 ] as const
-const FULL_BOUNTIES = ['30,000,000', '100,000,000', '300,000,000', '400,000,000', '500,000,000', '1,500,000,000', '3,000,000,000']
+const FULL_BOUNTIES = ['30,000,000', '100,000,000', '300,000,000', '400,000,000', '500,000,000', '3,000,000,000']
 const AWARD_TEXT = [
   'FBLA Nationals: 3rd of 30+ teams in the Technology and CS Case Competition (June 2026)',
   'FBLA State: 2nd (March 2026)',
@@ -49,9 +45,9 @@ function render() {
   return document.body
 }
 
-test('C02-1+ seven posters match the source in chronological order with bounties, epithets, dates and highlights', () => {
+test('C02-1+ six posters match the source in chronological order with bounties, epithets, dates and highlights', () => {
   const posters = [...render().querySelectorAll('[data-poster]')]
-  expect(posters).toHaveLength(7)
+  expect(posters).toHaveLength(6)
   posters.forEach((poster, i) => {
     const [title, dates, epithet, , evidence] = SOURCE[i]
     const text = poster.textContent ?? ''
@@ -65,14 +61,14 @@ test('C02-1+ seven posters match the source in chronological order with bounties
     expect([...poster.querySelectorAll('ul li')].map(li => li.textContent)).toEqual(evidence)
     expect(poster.querySelector('[data-poster-portrait]')?.getAttribute('data-poster-portrait')).toBe(poster.getAttribute('data-poster'))
   })
-  expect(posters.map((p) => p.querySelector('data')?.getAttribute('value'))).toEqual(['30M', '100M', '300M', '400M', '500M', '1.5B', '3B'])
-  expect(posters.map((p) => p.getAttribute('data-poster'))).toEqual(['sju-swe', 'sju-ml', 'acm', 'gdg', 'guardian', 'ms-transverse', 'capital-one'])
+  expect(posters.map((p) => p.querySelector('data')?.getAttribute('value'))).toEqual(['30M', '100M', '300M', '400M', '500M', '3B'])
+  expect(posters.map((p) => p.getAttribute('data-poster'))).toEqual(['sju-swe', 'sju-ml', 'acm', 'gdg', 'guardian', 'capital-one'])
   expect(render().textContent).toContain('saved about 150 engineering hours a year')
 })
 
-test('C02-1− static markup has exactly seven posters with no hidden details or empty highlights', () => {
+test('C02-1− static markup has exactly six posters with no hidden details or empty highlights', () => {
   const body = render()
-  expect(body.querySelectorAll('[data-poster]')).toHaveLength(7)
+  expect(body.querySelectorAll('[data-poster]')).toHaveLength(6)
   expect(body.querySelectorAll('[hidden], [aria-hidden="true"] [data-poster] , details')).toHaveLength(0)
   body.querySelectorAll('[data-poster]').forEach((p) => expect((p.querySelector('ul li')?.textContent ?? '').length).toBeGreaterThan(10))
 })
@@ -91,7 +87,7 @@ test('C02-2+ and C02-2− four awards and six crew flags are all present as text
 test('C02-3 content factories return the full source records', () => {
   expect(roles().map((r) => [r.id, `${r.employer} · ${r.role}`, r.dates, r.epithet, r.bounty, r.highlights])).toEqual([
     ['sju-swe', ...SOURCE[0]], ['sju-ml', ...SOURCE[1]], ['acm', ...SOURCE[2]],
-    ['gdg', ...SOURCE[3]], ['guardian', ...SOURCE[4]], ['ms-transverse', ...SOURCE[5]], ['capital-one', ...SOURCE[6]],
+    ['gdg', ...SOURCE[3]], ['guardian', ...SOURCE[4]], ['capital-one', ...SOURCE[5]],
   ])
   expect(awards()).toEqual([
     { id: 'fbla-nationals', title: 'FBLA Nationals', distinction: '3rd of 30+ teams in the Technology and CS Case Competition', date: 'June 2026' },
