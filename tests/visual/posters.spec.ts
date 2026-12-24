@@ -10,11 +10,10 @@ const pairs = [
   ['acm', 'Nami'],
   ['gdg', 'Usopp'],
   ['guardian', 'Sanji'],
-  ['ms-transverse', 'Tony Tony Chopper'],
   ['capital-one', 'Nico Robin'],
 ] as const
 
-test('V03-1+ portrait files, vector layer registration, and credits match all seven Straw Hats', () => {
+test('V03-1+ portrait files, vector layer registration, and credits match all six Straw Hats', () => {
   expect(readdirSync(artDir).sort()).toEqual(pairs.flatMap(([id]) => [`${id}-color.svg`, `${id}-sketch.svg`]).sort())
   for (const [id, character] of pairs) {
     const color = readFileSync(new URL(`${id}-color.svg`, artDir), 'utf8')
@@ -31,7 +30,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme })
     await page.goto('/')
     const cards = page.locator('[data-poster]')
-    await expect(cards).toHaveCount(7)
+    await expect(cards).toHaveCount(6)
     for (const card of await cards.all()) {
       const images = card.locator('img')
       await expect(images).toHaveCount(2)
@@ -75,7 +74,7 @@ test('V03-1− missing artwork at 200% zoom retains readable facts with no dupli
   await page.setViewportSize({ width: 640, height: 800 })
   await page.goto('/')
   await page.locator('html').evaluate(el => { el.style.zoom = '2' })
-  await expect(page.locator('[data-poster]')).toHaveCount(7)
+  await expect(page.locator('[data-poster]')).toHaveCount(6)
   for (const card of await page.locator('[data-poster]').all()) {
     await expect(card.getByRole('img')).toHaveCount(0)
     expect(await card.locator('img').evaluateAll(els => els.every(el => (el as HTMLImageElement).naturalWidth === 0))).toBe(true)

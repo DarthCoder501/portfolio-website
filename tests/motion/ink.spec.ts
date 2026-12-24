@@ -37,45 +37,44 @@ test('M04-1+ · local liquid ink reveal, tap toggle, and exact Wanted for text',
   await expect(guardian.getByText('Wanted for:', { exact: true })).toBeAttached()
   await expect(guardian.locator('ul li').first()).toContainText('Improved F1 by 10%')
 
-  // Verify liquid cursor reveal works on both new upcoming-internship posters (MS Transverse & Capital One)
+  // Verify liquid cursor reveal works on the Capital One poster
   const isMobile = info.project.name === 'iphone'
-  for (const id of ['ms-transverse', 'capital-one'] as const) {
-    const posterCard = page.locator(`[data-poster="${id}"]`)
-    const targetPortrait = portrait(page, id)
-    const targetSheet = posterCard.locator('.wanted-sheet')
-    if (isMobile) {
-      await targetSheet.scrollIntoViewIfNeeded()
-    } else {
-      await posterCard.evaluate(el => {
-        const runway = document.querySelector<HTMLElement>('[data-voyage-runway]')!
-        const slot = Number(el.style.getPropertyValue('--slot'))
-        const count = Number(runway.style.getPropertyValue('--voyage-count'))
-        const span = Math.max(1, runway.offsetHeight - window.innerHeight)
-        const top = runway.getBoundingClientRect().top + window.scrollY + (slot / (count - 1)) * span
-        window.scrollTo({ top, behavior: 'instant' })
-      })
-      await expect(posterCard).toHaveAttribute('data-stage-active', '')
-    }
-    await expect(targetPortrait).toHaveAttribute('data-ink', 'liquid')
-    await expect(targetPortrait.locator('canvas')).toBeAttached()
-    if (!isMobile) {
-      await targetPortrait.hover({ position: { x: 45, y: 35 } })
-      await expect(targetPortrait).toHaveAttribute('data-ink-pointer', '')
-      const inkX = await targetPortrait.evaluate(el => el.style.getPropertyValue('--ink-x'))
-      await targetPortrait.hover({ position: { x: 95, y: 68 } })
-      expect(await targetPortrait.evaluate(el => el.style.getPropertyValue('--ink-x'))).not.toBe(inkX)
-    }
-    const targetBox = (await targetPortrait.boundingBox())!
-    await targetSheet.dispatchEvent('pointerdown', {
-      clientX: targetBox.x + targetBox.width / 2,
-      clientY: targetBox.y + targetBox.height / 2,
-      pointerType,
+  const id = 'capital-one'
+  const posterCard = page.locator(`[data-poster="${id}"]`)
+  const targetPortrait = portrait(page, id)
+  const targetSheet = posterCard.locator('.wanted-sheet')
+  if (isMobile) {
+    await targetSheet.scrollIntoViewIfNeeded()
+  } else {
+    await posterCard.evaluate(el => {
+      const runway = document.querySelector<HTMLElement>('[data-voyage-runway]')!
+      const slot = Number(el.style.getPropertyValue('--slot'))
+      const count = Number(runway.style.getPropertyValue('--voyage-count'))
+      const span = Math.max(1, runway.offsetHeight - window.innerHeight)
+      const top = runway.getBoundingClientRect().top + window.scrollY + (slot / (count - 1)) * span
+      window.scrollTo({ top, behavior: 'instant' })
     })
+    await expect(posterCard).toHaveAttribute('data-stage-active', '')
+  }
+  await expect(targetPortrait).toHaveAttribute('data-ink', 'liquid')
+  await expect(targetPortrait.locator('canvas')).toBeAttached()
+  if (!isMobile) {
+    await targetPortrait.hover({ position: { x: 45, y: 35 } })
     await expect(targetPortrait).toHaveAttribute('data-ink-pointer', '')
-    if (pointerType === 'touch') {
-      await targetSheet.dispatchEvent('pointerup', { pointerType })
-      await expect(targetPortrait).not.toHaveAttribute('data-ink-pointer')
-    }
+    const inkX = await targetPortrait.evaluate(el => el.style.getPropertyValue('--ink-x'))
+    await targetPortrait.hover({ position: { x: 95, y: 68 } })
+    expect(await targetPortrait.evaluate(el => el.style.getPropertyValue('--ink-x'))).not.toBe(inkX)
+  }
+  const targetBox = (await targetPortrait.boundingBox())!
+  await targetSheet.dispatchEvent('pointerdown', {
+    clientX: targetBox.x + targetBox.width / 2,
+    clientY: targetBox.y + targetBox.height / 2,
+    pointerType,
+  })
+  await expect(targetPortrait).toHaveAttribute('data-ink-pointer', '')
+  if (pointerType === 'touch') {
+    await targetSheet.dispatchEvent('pointerup', { pointerType })
+    await expect(targetPortrait).not.toHaveAttribute('data-ink-pointer')
   }
 })
 
