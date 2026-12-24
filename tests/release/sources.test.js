@@ -29,10 +29,9 @@ test('L01-1+ ties the rendered contacts to the supplied Fall 2026 résumé', () 
     }
   }
   assert.equal(document.querySelector('#contact-address').textContent, 'joshua.peguero24@my.stjohns.edu')
-  assert.equal(document.querySelectorAll('[data-poster-portrait]').length, 7)
+  assert.equal(document.querySelectorAll('[data-poster-portrait]').length, 6)
   assert.match(document.querySelector('#experience').textContent, /Improved F1 by 10% on a production XGBOrdinal model across 4,000\+ annual underwriting cases/)
   assert.match(row(sources, 'Guardian Life')[0], /F1 improved by 10%/)
-  assert.match(row(sources, 'MS Transverse')[0], /Incoming Data Engineering Intern, Jan\. 2027 – May\. 2027 · New York, NY/)
   assert.match(row(sources, 'Capital One')[0], /Incoming Software Engineering Intern, Jun\. 2027 – Aug\. 2027 · Richmond, VA/)
 })
 

@@ -11,7 +11,7 @@ async function expectReadableIdentity(page: Page) {
   const introBio = eastBlue.getByText(/CS student at St. John’s University/)
   await expect(introBio).toBeVisible()
   await expect(introBio).toHaveText(
-    /St. John’s University.*MS Transverse.*Capital One.*Guardian Life\./,
+    /St. John’s University.*Capital One.*Guardian Life\./,
   )
   await expect(eastBlue.getByText(/AI-powered LMS/)).toHaveText(
     /NeurIPS and AAAI workshops.*pulmonary embolism \(PE\).*GDG on Campus.*Treasurer of ACM\./,
