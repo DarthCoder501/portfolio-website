@@ -10,6 +10,7 @@ async function expectReadableIdentity(page: Page) {
   await expect(eastBlue.getByRole('heading', { name: 'East Blue', level: 2 })).toBeVisible()
   const introBio = eastBlue.getByText(/CS student at St. John’s University/)
   await expect(introBio).toBeVisible()
+  await expect(eastBlue).not.toContainText(/MS\s+Transverse/i)
   await expect(introBio).toHaveText(
     /St. John’s University.*Capital One.*Guardian Life\./,
   )

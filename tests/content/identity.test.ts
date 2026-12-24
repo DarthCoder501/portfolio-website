@@ -37,6 +37,7 @@ describe('C01-1+ Public identity matches the owner sources', () => {
 
   it('renders the updated East Blue origin bio', () => {
     const { eastBlue } = renderIdentity()
+    expect(eastBlue.queryByText(/MS\s+Transverse/i)).toBeNull()
     expect(eastBlue.getByText(/Hello there! I’m Joshua, a CS student at St\. John’s University/))
       .toHaveProperty('textContent', expect.stringContaining('incoming Software Engineering Intern at Capital One'))
     expect(eastBlue.getByText(/NeurIPS and AAAI workshops/))
