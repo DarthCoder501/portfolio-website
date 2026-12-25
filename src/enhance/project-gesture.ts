@@ -16,7 +16,7 @@ export function mount({ root, events }: EnhancementContext): EnhancementHandle |
   const list = root.querySelector<HTMLOListElement>('[data-project-list]')
   if (!list) return
   const doc = list.ownerDocument
-  let active: { listeners: AbortController; stage: HTMLElement; touchAction: string } | undefined
+  let active: { listeners: AbortController; stage: HTMLElement; touchAction: string; resetDrag: () => void } | undefined
 
   const detach = () => {
     if (!active) return
@@ -28,8 +28,10 @@ export function mount({ root, events }: EnhancementContext): EnhancementHandle |
   function attach() {
     const cylinder = getProjectCylinder(list!)
     const stage = list!.closest<HTMLElement>('[data-cylinder-stage]')
-    if (!cylinder || !stage || active) return
+    if (!cylinder) return
+    if (!stage || active) return
     const listeners = new AbortController()
+    const options = { signal: listeners.signal }
     const gestureArea = stage.closest<HTMLElement>('#projects') ?? stage
     const touchAction = gestureArea.style.touchAction
     gestureArea.style.touchAction = 'pan-y'
@@ -37,16 +39,18 @@ export function mount({ root, events }: EnhancementContext): EnhancementHandle |
     let pointerId: number | null = null
     let startX = 0
     let startY = 0
-    let dragged = false
-    let lockedVertical = false
+    let lastX = 0
+    let lastTime = 0
+    let velocity = 0
+    let axis: 'horizontal' | 'vertical' | undefined
 
     // Momentum-aware horizontal wheel latch: 1 trackpad swipe = 1 Devil Fruit
     let wheelDirection = 0
     let wheelDistance = 0
-    let wheelLastEventAt = -Infinity
-    let wheelLastStepAt = -Infinity
+    let wheelLastEventAt = 0
+    let wheelLastStepAt = 0
     let wheelPrevAbs = 0
-    let wheelLatched = false
+    let wheelLatched: boolean | undefined
 
     const isOverProjects = (target: Element) =>
       gestureArea.contains(target) ||
@@ -55,8 +59,7 @@ export function mount({ root, events }: EnhancementContext): EnhancementHandle |
 
     const resetDrag = () => {
       pointerId = null
-      dragged = false
-      lockedVertical = false
+      axis = undefined
       cylinder.setPreviewAngle(null)
     }
 
@@ -65,47 +68,52 @@ export function mount({ root, events }: EnhancementContext): EnhancementHandle |
       if (doc.documentElement.hasAttribute('data-map-open')) return
       if (event.button > 0) return
       const target = event.target
-      if (!(target instanceof Element) || !isOverProjects(target) || target.closest('a, .fruit-showcase-close')) return
+      if (!(target instanceof Element) || !isOverProjects(target) || target.closest('a, button:not([data-fruit-trigger]), dialog')) return
       pointerId = event.pointerId
-      startX = event.clientX
+      startX = lastX = event.clientX
+      lastTime = event.timeStamp
+      velocity = 0
       startY = event.clientY
-      dragged = false
-      lockedVertical = false
     }
 
     const onPointerMove = (event: PointerEvent) => {
-      if (event.pointerId !== pointerId || lockedVertical) return
+      if (event.pointerId !== pointerId) return
       const dx = event.clientX - startX
       const dy = event.clientY - startY
-      if (!dragged) {
+      if (!axis) {
         if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) {
-          lockedVertical = true
+          axis = 'vertical'
           return
         }
         if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
-          dragged = true
+          axis = 'horizontal'
         }
       }
-      if (dragged) {
-        cylinder.setPreviewAngle((-dx / 240) * 120)
+      if (axis === 'horizontal') {
+        velocity = (event.clientX - lastX) / Math.max(1, event.timeStamp - lastTime)
+        lastX = event.clientX
+        lastTime = event.timeStamp
+        const radius = Math.min(stage!.clientWidth * 0.4, 304)
+        cylinder.setPreviewAngle(-Math.atan2(dx, radius) * 180 / Math.PI)
       }
     }
 
     const onPointerUp = (event: PointerEvent) => {
       if (event.pointerId !== pointerId) return
       const dx = event.clientX - startX
-      const wasDragged = dragged && !lockedVertical
+      const wasDragged = axis === 'horizontal'
       resetDrag()
       if (!wasDragged) return
       getProjectFlip(list!)?.suppressNextClick()
-      if (Math.abs(dx) >= SWIPE_THRESHOLD_PX) {
-        cylinder.stepBy(dx < 0 ? 1 : -1, 'swipe')
+      const projected = dx + (event.timeStamp - lastTime < 70 ? velocity * 45 : 0)
+      if (Math.abs(projected) >= SWIPE_THRESHOLD_PX) {
+        cylinder.stepBy(-Math.sign(projected), 'swipe')
       }
     }
 
     const onWheel = (event: WheelEvent) => {
       if (doc.documentElement.hasAttribute('data-map-open')) return
-      if (!(event.target instanceof Element) || !isOverProjects(event.target)) return
+      if (!(event.target instanceof Element) || !isOverProjects(event.target) || event.target.closest('dialog')) return
       if (event.ctrlKey || Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return
       event.preventDefault()
 
@@ -136,13 +144,13 @@ export function mount({ root, events }: EnhancementContext): EnhancementHandle |
       cylinder.stepBy(direction, 'swipe')
     }
 
-    doc.addEventListener('pointerdown', onPointerDown, { signal: listeners.signal })
-    doc.addEventListener('pointermove', onPointerMove, { signal: listeners.signal })
-    doc.addEventListener('pointerup', onPointerUp, { signal: listeners.signal })
-    doc.addEventListener('pointercancel', resetDrag, { signal: listeners.signal })
+    doc.addEventListener('pointerdown', onPointerDown, options)
+    doc.addEventListener('pointermove', onPointerMove, options)
+    doc.addEventListener('pointerup', onPointerUp, options)
+    doc.addEventListener('pointercancel', resetDrag, options)
     doc.addEventListener('wheel', onWheel, { passive: false, signal: listeners.signal })
 
-    active = { listeners, stage: gestureArea, touchAction }
+    active = { listeners, stage: gestureArea, touchAction, resetDrag }
   }
 
   const observer = new MutationObserver(() => {
@@ -152,13 +160,12 @@ export function mount({ root, events }: EnhancementContext): EnhancementHandle |
   observer.observe(list, { attributes: true, attributeFilter: ['data-cylinder'] })
   attach()
 
+  const cancel = () => active?.resetDrag()
   const off = (['route:select', 'island:change', 'visibility:change', 'motion:change'] as const)
-    .map(type => events.on(type, () => {
-      if (active) getProjectCylinder(list)?.setPreviewAngle(null)
-    }))
+    .map(type => events.on(type, cancel))
 
   return {
-    cancel() { getProjectCylinder(list)?.setPreviewAngle(null) },
+    cancel,
     dispose() {
       observer.disconnect()
       off.forEach(unsubscribe => unsubscribe())

@@ -9,6 +9,7 @@ L01 inventory at integration `2bffecc15ddf94b9dc5b6586ac378a2b45756bd3`. Joshua 
 | Thousand Sunny | [V02 voyage inventory](../art/voyage-inventory.md). Original Sunny and Straw Hat flag drawing after Oda’s designs, wide and close crops in Departure. | Pending Joshua confirmation |
 | Chart and Log Pose | [V02 voyage inventory](../art/voyage-inventory.md). Original nautical chart using P04 coordinates. Log Pose forms reference ONE PIECE vol. 12, ch. 105. | Pending Joshua confirmation |
 | Hat and fruit | [V04 island credits](../art/island-credits.md). Luffy’s hat reference for the island accent and an original fruit motif on all project backs. | Pending Joshua confirmation |
+| Playfair | Site typography by the Playfair Project Authors, [SIL OFL](../../public/art/islands/playfair-ofl.txt). | License identified |
 | Klee One | [V04 island credits](../art/island-credits.md). Project fruit lettering, Klee Project Authors, [SIL OFL](../../public/art/islands/klee-one-ofl.txt). | License identified |
 
 ## Delivered placements and size
@@ -32,6 +33,10 @@ Sizes below are SVG viewBox dimensions and bytes on disk / gzip bytes from Node 
 | Chart | Departure chart | `voyage/chart.svg` 600 × 300 | 1211 / 586 |
 | Log Pose | Departure chart legend, under sail and at Raftel | `voyage/pose-active.svg`, `voyage/pose-rest.svg`, both 64 × 64 | 653 / 365, 641 / 355 |
 | Straw hat and fruit | All five islands and project reverses, respectively | `islands/straw-hat.svg` 96 × 64, `islands/devil-fruit.svg` 96 × 96 | 519 / 318, 564 / 352 |
-| Klee One | Visible fruit names | `islands/klee-one.woff2` | 12864 WOFF2 |
+| Playfair | Site text and headings | `islands/playfair-normal.woff2`, `islands/playfair-italic.woff2` | 145568, 164604 WOFF2 |
+| TheOneRec | [Public recommendation form](https://the-one-rec-web.vercel.app) | `projects/theonerec.jpg` | 71329 JPEG |
+| Rotation | [Public catalog search](https://rotation-two.vercel.app/collection/search) | `projects/rotation.jpg` | 26033 JPEG |
+| JohnnyCheck | [Chrome Web Store screenshot](https://chromewebstore.google.com/detail/red-storm-professor-ratin/fbbjgkdaglibafmfdfghbahjgmgcjebc) | `projects/johnnycheck.jpg` | 207332 JPEG |
+| Klee One | Static fruit names | `islands/klee-one.woff2` | 12864 WOFF2 |
 
 V04 supersedes early V02 proposed cast placements. [The delivered CSS](../../src/styles/cards.css) places the five island portraits above. Joshua reviews actual crops, character identification, registration, contrast and credits in both themes before release.

@@ -16,13 +16,6 @@
   border: 0;
 }
 
-.grand-line-hint {
-  margin: 0.25rem 0 0;
-  font-size: 0.9rem;
-  font-style: italic;
-  color: var(--ink-muted);
-}
-
 [data-cylinder-stage] {
   container-type: inline-size;
   overflow: visible;
@@ -61,7 +54,7 @@
 }
 
 [data-cylinder-moving] {
-  transition: --cylinder-angle 460ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: --cylinder-angle 300ms cubic-bezier(0.2, 0.85, 0.3, 1);
 }
 
 [data-cylinder] > [data-cylinder-role] {
@@ -139,7 +132,7 @@
 }
 
 .fruit-orb-subtitle {
-  font-family: 'Klee One', var(--chart-display);
+  font-family: var(--chart-display);
   font-size: 0.78rem;
   color: #3a234e;
 }
@@ -260,14 +253,10 @@
 @media (prefers-reduced-motion: reduce) {
   [data-cylinder] {
     transition: none;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-    gap: 1rem;
-    min-block-size: 0;
+
   }
   [data-cylinder] > [data-cylinder-role] {
-    grid-area: auto;
-    transform: none;
-    opacity: 1;
+    transition: none;
   }
   .devil-fruit-3d,
   .devil-fruit-3d[data-fruit-spinning='true'] {
