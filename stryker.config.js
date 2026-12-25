@@ -1,5 +1,6 @@
 export default {
   testRunner: 'vitest',
+  incrementalFile: 'reports/stryker-incremental.json',
   reporters: ['clear-text', 'json'],
   jsonReporter: { fileName: 'reports/mutation/stryker.json' },
   thresholds: { high: 90, low: 90, break: 90 },
