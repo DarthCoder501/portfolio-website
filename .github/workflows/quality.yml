@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [integration/portfolio-v1, main]
   push:
-    branches: [integration/portfolio-v1]
+    branches: [integration/portfolio-v1, main]
 
 permissions:
   contents: read
@@ -22,6 +22,13 @@ jobs:
         include:
           - { name: linux, os: ubuntu-24.04 }
           - { name: windows, os: windows-latest }
+          - { name: security, os: ubuntu-24.04 }
+          - { name: mutation, os: ubuntu-24.04 }
+          - { name: shell, os: ubuntu-24.04, suite: shell, browsers: 'chromium firefox webkit' }
+          - { name: chromium, os: ubuntu-24.04, suite: static, browsers: chromium, projects: '--project=chromium --project=chromium-large' }
+          - { name: firefox, os: ubuntu-24.04, suite: static, browsers: firefox, projects: '--project=firefox --project=firefox-large' }
+          - { name: webkit, os: ubuntu-24.04, suite: static, browsers: webkit, projects: '--project=webkit --project=webkit-large' }
+          - { name: iphone, os: ubuntu-24.04, suite: static, browsers: webkit, projects: '--project=iphone' }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -34,42 +41,64 @@ jobs:
           cache: npm
       - run: npm install --global npm@11.9.0
       - run: npm ci
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        if: matrix.name == 'security'
+        with:
+          path: test-results/tools
+          key: scanners-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/quality/run.js') }}
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        if: matrix.name == 'mutation'
+        with:
+          path: reports/stryker-incremental.json
+          key: stryker-${{ hashFiles('package-lock.json', 'stryker.config.js', 'vitest.config.ts', 'tests/**', 'scripts/quality/**') }}-${{ github.sha }}
+          restore-keys: |
+            stryker-${{ hashFiles('package-lock.json', 'stryker.config.js', 'vitest.config.ts', 'tests/**', 'scripts/quality/**') }}-
       - run: npm run lint
+        if: matrix.name == 'linux'
       - run: npm run typecheck
+        if: matrix.name == 'linux'
       - run: npm run build
+        if: matrix.name != 'security' && matrix.name != 'mutation'
       - run: npm test
+        if: matrix.name == 'linux' || matrix.name == 'windows'
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        if: matrix.browsers
+        with:
+          path: ~/.cache/ms-playwright
+          key: browsers-${{ runner.os }}-${{ matrix.name }}-${{ hashFiles('package-lock.json') }}
+      - name: Install pinned browser engines and system dependencies
+        if: matrix.browsers
+        run: npx playwright install --with-deps ${{ matrix.browsers }}
+      - name: Run Linux browser projects and record runner evidence
+        if: matrix.browsers
+        env:
+          PLATFORM_SUITE: ${{ matrix.suite }}
+        run: npx playwright test --config tests/tooling/platform-playwright.config.ts ${{ matrix.projects }}
       - run: npx playwright install chromium
         if: matrix.name == 'windows'
       - name: Run browser matrix and record runner evidence
         if: matrix.name == 'windows'
         run: npx playwright test --config tests/tooling/platform-playwright.config.ts --project=chromium
-      - name: Run browser matrix and record runner evidence
-        if: matrix.name == 'linux'
-        run: |
-          version=$(node -p "require('./package-lock.json').packages['node_modules/@playwright/test'].version")
-          docker run --rm --init --ipc=host --user "$(id -u):$(id -g)" \
-            -e HOME=/tmp -e CI -e PLATFORM_EVIDENCE_DIR \
-            -v "$PWD:/work" -w /work "mcr.microsoft.com/playwright:v${version}-noble" \
-            npm exec --no -- playwright test --config tests/tooling/platform-playwright.config.ts
       - name: Security scans
-        if: ${{ !cancelled() && matrix.name == 'linux' }}
+        if: matrix.name == 'security'
         run: npm run security
       - name: Mutate changed logic
-        if: ${{ !cancelled() && matrix.name == 'linux' }}
-        shell: bash
+        if: matrix.name == 'mutation'
         env:
-          MUTATION_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: npm run mutate:changed -- --base "$MUTATION_BASE"
+          MUTATION_BASE: ${{ github.event.pull_request.base.sha || (github.event.before != '0000000000000000000000000000000000000000' && github.event.before) || 'HEAD' }}
+        run: npm run mutate:changed -- --base "$MUTATION_BASE" | tee mutation.log
+        shell: bash
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: evidence-${{ matrix.name }}
           path: |
             reports/
+            mutation.log
             test-results/**/trace.zip
             test-results/**/*.png
             !test-results/tools/**
-          if-no-files-found: error
+          if-no-files-found: ${{ matrix.name == 'shell' && 'ignore' || 'error' }}
 
   simulator:
     name: simulator
@@ -110,9 +139,12 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '24.14.0'
-          cache: npm
-      - run: npm install --global npm@11.9.0
-      - run: npm ci
+      # The evidence verifier decodes the actual Simulator PNG using Playwright.
+      - name: Install only the locked PNG decoder
+        run: |
+          version=$(node -p "require('./package-lock.json').packages['node_modules/playwright-core'].version")
+          npm install --prefix "$RUNNER_TEMP/decoder" --ignore-scripts --no-audit --no-fund "playwright-core@$version"
+          echo "NODE_PATH=$RUNNER_TEMP/decoder/node_modules" >> "$GITHUB_ENV"
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           path: collected

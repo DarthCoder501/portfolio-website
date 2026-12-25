@@ -56,6 +56,9 @@ test('C02-1+ six posters match the source in chronological order with bounties, 
     expect([...poster.querySelectorAll('img')].map(img => img.getAttribute('src'))).toEqual([
       `/art/posters/${id}-sketch.svg`, `/art/posters/${id}-color.svg`,
     ])
+    for (const image of poster.querySelectorAll('img')) {
+      expect([image.getAttribute('fetchpriority'), image.getAttribute('decoding')]).toEqual(['low', 'async'])
+    }
     expect(text).not.toMatch(/fictional bounty/i)
     expect(poster.querySelector('button')).toBeNull()
     expect([...poster.querySelectorAll('ul li')].map(li => li.textContent)).toEqual(evidence)

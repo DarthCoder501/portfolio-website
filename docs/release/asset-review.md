@@ -33,7 +33,7 @@ Sizes below are SVG viewBox dimensions and bytes on disk / gzip bytes from Node 
 | Chart | Departure chart | `voyage/chart.svg` 600 × 300 | 1211 / 586 |
 | Log Pose | Departure chart legend, under sail and at Raftel | `voyage/pose-active.svg`, `voyage/pose-rest.svg`, both 64 × 64 | 653 / 365, 641 / 355 |
 | Straw hat and fruit | All five islands and project reverses, respectively | `islands/straw-hat.svg` 96 × 64, `islands/devil-fruit.svg` 96 × 96 | 519 / 318, 564 / 352 |
-| Playfair | Site text and headings | `islands/playfair-normal.woff2`, `islands/playfair-italic.woff2` | 145568, 164604 WOFF2 |
+| Playfair | Site text and headings | `islands/playfair-normal.woff2`, `islands/playfair-italic.woff2` | 103836, 116888 WOFF2 (Latin subsets) |
 | TheOneRec | [Public recommendation form](https://the-one-rec-web.vercel.app) | `projects/theonerec.jpg` | 71329 JPEG |
 | Rotation | [Public catalog search](https://rotation-two.vercel.app/collection/search) | `projects/rotation.jpg` | 26033 JPEG |
 | JohnnyCheck | [Chrome Web Store screenshot](https://chromewebstore.google.com/detail/red-storm-professor-ratin/fbbjgkdaglibafmfdfghbahjgmgcjebc) | `projects/johnnycheck.jpg` | 207332 JPEG |

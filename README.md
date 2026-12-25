@@ -49,7 +49,9 @@ Open the local URL printed by Vite.
 | `npm run preview` | Serve the production build locally |
 | `npm run typecheck` | Check TypeScript across the app and test projects |
 | `npm run lint` | Run ESLint |
-| `npm test` | Run Vitest and the Node.js bootstrap checks |
+| `npm test` | Run all Vitest tests, including the tooling harness, and the Node.js bootstrap checks |
+| `npm run test:unit` | Run the fast suite without the nested tooling harness |
+| `npm run test:tooling` | Exercise the real mutation, scanner, test and typecheck gates in isolation |
 
 I built the portfolio with React and TypeScript, and I use Vite to generate the initial HTML. I keep section components in `src/sections/`, my portfolio copy and links in `src/content/`, and the map and Log Pose logic in `src/navigation/`.
 

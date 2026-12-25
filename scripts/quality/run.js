@@ -23,9 +23,10 @@ function finish(result, label) {
   return code
 }
 function gitPaths(base, cwd) {
+  const effectiveBase = /^0+$/.test(base) ? 'HEAD' : base
   const groups = []
   for (const args of [
-    ['diff', '--name-only', '--diff-filter=ACMR', `${base}...HEAD`],
+    ['diff', '--name-only', '--diff-filter=ACMR', `${effectiveBase}...HEAD`],
     ['diff', '--name-only', '--diff-filter=ACMR', 'HEAD'],
     ['ls-files', '--others', '--exclude-standard'],
   ]) {
@@ -98,11 +99,12 @@ async function semgrep(source) {
     '--json', '--output', join(root, 'reports/security/semgrep.json'), source,
   ], { cwd: root, encoding: 'utf8' }), 'semgrep')
 }
-function mutate(files) {
+function mutate(files, incremental) {
   reports('mutation')
   rmSync(join(root, MUTATION_REPORT), { force: true })
   const result = spawnSync(process.execPath, [
     join(root, 'node_modules/@stryker-mutator/core/bin/stryker.js'), 'run', '--mutate', files.join(','),
+    ...(incremental ? ['--incremental'] : []),
   ], { cwd: root, encoding: 'utf8' })
   if (result.stdout) process.stdout.write(result.stdout)
   if (result.stderr) process.stderr.write(result.stderr)
@@ -124,7 +126,7 @@ async function main() {
   const codes = []
   if (plan.kind === 'security') codes.push(audit(), await gitleaks(plan.root), await semgrep(plan.root))
   else if (plan.kind === 'scan') codes.push(await gitleaks(plan.root))
-  else if (plan.kind === 'mutate') codes.push(mutate(plan.files))
+  else if (plan.kind === 'mutate') codes.push(mutate(plan.files, argv[0] === 'mutate:changed'))
   else process.exit(1)
   process.exit(gates.mergeStatus(codes))
 }

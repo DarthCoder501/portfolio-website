@@ -95,8 +95,8 @@ it('renders hand-drawn modal structure, toolbar controls, zoom clamps, fit toggl
   expect([cornerCircle.getAttribute('cx'), cornerCircle.getAttribute('cy'), cornerCircle.getAttribute('r'), cornerCircle.getAttribute('fill')])
     .toEqual(['10', '10', '1.4', 'currentColor'])
 
-  expect([img.getAttribute('src'), img.alt, img.width, img.height, img.decoding, sheet.textContent])
-    .toEqual(['/art/resume-preview-p1.png', 'Preview of Joshua Peguero’s résumé', 1700, 2200, 'sync', ''])
+  expect([img.getAttribute('src'), img.alt, img.width, img.height, img.loading, img.decoding, sheet.textContent])
+    .toEqual([null, 'Preview of Joshua Peguero’s résumé', 1700, 2200, 'lazy', 'async', ''])
   expect([fallback.hidden, fallback.getAttribute('role'), fallback.querySelector('.resume-preview-fallback-text')?.textContent])
     .toEqual([true, 'status', 'Preview image unavailable. Open or download the PDF directly.'])
   const fbDownload = fallback.querySelector<HTMLAnchorElement>('a[download]')!
@@ -131,6 +131,7 @@ it('renders hand-drawn modal structure, toolbar controls, zoom clamps, fit toggl
   const closeFocus = vi.spyOn(closeBtn, 'focus')
   const openEv = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 })
   introLink.dispatchEvent(openEv)
+  expect(img.getAttribute('src')).toBe('/art/resume-preview-p1.webp')
   expect([
     openEv.defaultPrevented,
     backdrop.hidden,
@@ -213,7 +214,9 @@ it('renders hand-drawn modal structure, toolbar controls, zoom clamps, fit toggl
   zoomInBtn.click()
   expect([viewport.dataset.fit, zoomResetBtn.textContent]).toEqual(['width', '125%'])
   closeBtn.click()
+  const reload = vi.spyOn(img, 'src', 'set')
   introLink.click()
+  expect(reload).not.toHaveBeenCalled()
   expect([viewport.dataset.fit, fitBtn.textContent, zoomResetBtn.textContent, viewport.style.getPropertyValue('--resume-zoom')])
     .toEqual(['page', 'Fit width', '100%', '1'])
 

@@ -27,3 +27,30 @@ it('attaches every optional effect to the shared session before bootstrap resolv
     expect(effect).toHaveBeenCalledWith(document, session.events)
   }
 })
+
+it('defers optional imports to idle on normal visits and immediately serves deep links', async () => {
+  vi.resetModules()
+  vi.clearAllMocks()
+  let idle!: () => void
+  vi.stubGlobal('requestIdleCallback', vi.fn((callback, options) => {
+    expect(options).toEqual({ timeout: 300 })
+    idle = callback
+  }))
+  try {
+    const entry = await import('../../src/entry')
+    await vi.waitFor(() => expect(mountFlythrough).toHaveBeenCalledOnce())
+    expect(mountPosters).not.toHaveBeenCalled()
+    idle()
+    await vi.waitFor(() => expect(mountPosters).toHaveBeenCalledOnce())
+    await entry.sessionPromise
+    expect(mountPosters).toHaveBeenCalledOnce()
+    vi.resetModules()
+    location.hash = 'experience'
+    await (await import('../../src/entry')).sessionPromise
+    expect(window.requestIdleCallback).toHaveBeenCalledOnce()
+    expect(mountPosters).toHaveBeenCalledTimes(2)
+  } finally {
+    location.hash = ''
+    vi.unstubAllGlobals()
+  }
+})
