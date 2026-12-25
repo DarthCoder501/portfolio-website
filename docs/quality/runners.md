@@ -6,7 +6,13 @@
 | `linux-iphone` | `ubuntu-24.04` | WebKit iPhone 13 emulation | PR |
 | `windows-chromium` | `windows-latest` | Chromium | PR |
 | `simulator-safari` | `macos-latest` | Safari in a booted iPhone Simulator | wave / final |
-Linux records Firefox/WebKit desktop sizes, axe-scans `dist/`, runs security + changed mutation; jobs upload `reports/`/traces. `platform-probe.spec.ts` writes lane JSON; `verify --require pr` fails closed (no `continue-on-error`).
+
+Linux and Windows both build and run the full test suite. Linux also runs lint and all four TypeScript projects. Security scans, mutation testing and browser runs have independent runners. The evidence job requires every matrix entry and the Simulator to pass, then verifies the uploaded wave evidence against the checked commit.
+
+The shell lane runs all seven projects against static, development and preview servers. The remaining specs use only the static server and split across Chromium, Firefox, WebKit and iPhone lanes. To reproduce the complete matrix locally after building, run `PLATFORM_EVIDENCE_DIR=reports/evidence npx playwright test --config tests/tooling/platform-playwright.config.ts` with the browsers installed. Leave `PLATFORM_SUITE` unset for the complete run.
+
+Playwright installs its locked browser versions on each cache miss. The security job caches scanner installations and always runs all three scans. Only `mutate:changed` reuses Stryker results. To force a fresh local run, move `reports/stryker-incremental.json` aside. The full mutation report and zero-survivor gate still apply.
+
 ## Simulator Safari
 Emulation, tiny PNGs and invented `simctl` listings never close this lane. The `simulator` job on `macos-latest` boots an iPhone Simulator, serves `dist/`, opens Safari, and records the live session. A local full-Xcode Mac can do the same:
 ```sh

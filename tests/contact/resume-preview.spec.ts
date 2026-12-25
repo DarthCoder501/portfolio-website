@@ -11,6 +11,7 @@ test('opens résumé preview from Departure and Raftel with crisp preview, zoom/
   const dialog = page.getByRole('dialog', { name: 'Joshua Peguero · Résumé' })
   await expect(introLink).toHaveAttribute('aria-haspopup', 'dialog')
 
+  expect(await page.evaluate(() => performance.getEntriesByType('resource').some(r => r.name.includes('resume-preview-p1')))).toBe(false)
   await introLink.click()
   await expect(dialog).toBeVisible()
   await expect(dialog.getByText('Page 1 of 1')).toBeVisible()
@@ -115,6 +116,7 @@ test('mobile viewports (390x844 and 320x800) keep symmetric margins with zero ho
     const introLink = page.locator('#intro').getByRole('link', { name: 'Résumé (PDF)' })
     const dialog = page.getByRole('dialog', { name: 'Joshua Peguero · Résumé' })
     await expect(introLink).toHaveAttribute('aria-haspopup', 'dialog')
+    expect(await page.evaluate(() => performance.getEntriesByType('resource').some(r => r.name.includes('resume-preview-p1')))).toBe(false)
     await introLink.click()
     await expect(dialog).toBeVisible()
 

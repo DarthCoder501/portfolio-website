@@ -13,7 +13,7 @@ const CORNER_POSITIONS = ['tl', 'tr', 'bl', 'br'] as const
 type FitMode = 'page' | 'width'
 
 export function mountResumePreview(root: Document, events: VoyageEventBus) {
-  const PREVIEW_IMAGE_PATH = '/art/resume-preview-p1.png'
+  const PREVIEW_IMAGE_PATH = '/art/resume-preview-p1.webp'
   const DOWNLOAD_FILENAME = 'Joshua-Peguero-Resume.pdf'
   const DIALOG_ID = 'resume-preview-dialog'
   const TITLE_ID = 'resume-preview-title'
@@ -114,11 +114,11 @@ export function mountResumePreview(root: Document, events: VoyageEventBus) {
   const viewport = el('div', 'resume-preview-viewport')
   const sheet = el('div', 'resume-preview-sheet')
   const previewImg = el('img', 'resume-preview-image')
-  previewImg.src = PREVIEW_IMAGE_PATH
+  previewImg.loading = 'lazy'
   previewImg.alt = 'Preview of Joshua Peguero’s résumé'
   previewImg.width = 1700
   previewImg.height = 2200
-  previewImg.decoding = 'sync'
+  previewImg.decoding = 'async'
   sheet.append(previewImg)
 
   const fallback = el('div', 'resume-preview-fallback')
@@ -193,6 +193,7 @@ export function mountResumePreview(root: Document, events: VoyageEventBus) {
         inerted.add(node)
       }
     }
+    if (!previewImg.src) previewImg.src = PREVIEW_IMAGE_PATH
     backdrop.hidden = false
     trigger.setAttribute('aria-expanded', 'true')
     closeBtn.focus({ preventScroll: true })

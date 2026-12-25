@@ -221,6 +221,19 @@ test('travel debounces slot changes and directs wind from the midpoint and upper
   expect(pos(button)!.y).toBeGreaterThan(y)
 })
 
+test('stationary hat skips stage measurements until wind launches it', () => {
+  const link = document.body.appendChild(document.createElement('button'))
+  const { events, progress, button } = windFixture(900)
+  const measure = vi.spyOn(link, 'getBoundingClientRect')
+  progress(0)
+  events.emit('island:change', { islandId: 'about' })
+  progress(1)
+  expect(measure).not.toHaveBeenCalled()
+  vi.advanceTimersByTime(120)
+  expect(button.dataset.hatStatus).toBe('flying')
+  expect(measure).toHaveBeenCalledOnce()
+})
+
 test.each(['voyageMobile', 'voyageStep'])('scroll layout is deferred for %s and cancelled on teardown', key => {
   const link = document.body.appendChild(document.createElement('button'))
   const measure = vi.spyOn(link, 'getBoundingClientRect')
@@ -274,4 +287,34 @@ test('the floating hat avoids the project header, tray and open details', () => 
   const measurements = [...section.children].map(element => vi.spyOn(element, 'getBoundingClientRect'))
   button.click()
   measurements.forEach(measure => expect(measure).toHaveBeenCalledOnce())
+})
+
+test('flight reuses geometry until an observed resize and avoids repeated status writes', () => {
+  const link = document.body.appendChild(document.createElement('button'))
+  const anchor = document.body.appendChild(document.createElement('a'))
+  anchor.href = '#about'
+  const observe = vi.fn(), disconnect = vi.fn()
+  let resize!: () => void
+  vi.stubGlobal('ResizeObserver', class {
+    constructor(callback: () => void) { resize = callback }
+    observe = observe
+    disconnect = disconnect
+  })
+  const { button, stepFrame, handle } = windFixture(900)
+  expect(observe).toHaveBeenCalledWith(link)
+  expect(observe).toHaveBeenCalledWith(anchor)
+  button.click()
+  const measure = vi.spyOn(link, 'getBoundingClientRect')
+  const writes = new MutationObserver(() => {})
+  writes.observe(button, { attributes: true, attributeFilter: ['data-hat-status'] })
+  stepFrame(16)
+  expect(measure).not.toHaveBeenCalled()
+  resize()
+  stepFrame(32)
+  stepFrame(48)
+  expect(measure).toHaveBeenCalledOnce()
+  expect(writes.takeRecords()).toHaveLength(0)
+  writes.disconnect()
+  handle.dispose?.()
+  expect(disconnect).toHaveBeenCalledOnce()
 })

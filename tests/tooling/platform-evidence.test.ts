@@ -152,7 +152,18 @@ test('P03-1+ matrix lanes stay distinct from Linux Chromium; workflow stays leas
   expect(use.webkit?.browserName).toBe('webkit')
   expect(use.iphone?.defaultBrowserType ?? use.iphone?.browserName).toBe('webkit')
   const text = readFileSync(join(import.meta.dirname, '../../.github/workflows/quality.yml'), 'utf8').replaceAll('\r\n', '\n')
-  expect(text).toMatch(/mcr\.microsoft\.com\/playwright:v\$\{version\}-noble" \\\n +npm exec --no -- playwright test --config tests\/tooling\/platform-playwright\.config\.ts$/m)
+  const projects = [...text.matchAll(/projects: '([^']+)'/g)].flatMap(match => match[1].split(' '))
+  expect(projects.sort()).toEqual(Object.keys(use).map(name => '--project=' + name).sort())
+  expect(projects).toHaveLength(7)
+  expect(text).toContain("suite: shell, browsers: 'chromium firefox webkit'")
+  expect(text).toContain('npx playwright install --with-deps ${{ matrix.browsers }}')
+  expect(text).toContain('npx playwright test --config tests/tooling/platform-playwright.config.ts ${{ matrix.projects }}')
+  expect(text).toContain('PLATFORM_SUITE: ${{ matrix.suite }}')
+  expect(text).toContain('fail-fast: false')
+  expect(text).toContain("needs.run.result != 'success'")
+  for (const command of ['npm run lint', 'npm run typecheck', 'npm run build', 'npm test', 'npm run security', 'npm run mutate:changed']) {
+    expect(text).toContain('run: ' + command)
+  }
   expect(text).toMatch(/if: matrix\.name == 'windows'\n +run: npx playwright test .* --project=chromium$/m)
   expect(text).toMatch(/os: windows-latest/)
   expect(text).toMatch(/^permissions:\n {2}contents: read\n(?! )/m)
@@ -164,6 +175,25 @@ test('P03-1+ matrix lanes stay distinct from Linux Chromium; workflow stays leas
   expect(text).toMatch(/runs-on: macos-latest/)
   expect(text).toMatch(/platform-simulator\.sh/)
   expect(text).toMatch(/--require wave/)
+})
+
+test('shell and static shards cover the entire matrix with only the required servers', async () => {
+  const load = async (suite: string) => {
+    vi.stubEnv('PLATFORM_SUITE', suite)
+    vi.resetModules()
+    return (await import('./platform-playwright.config.ts')).default
+  }
+  try {
+    const all = await load(''), shell = await load('shell'), site = await load('static')
+    expect(shell.testMatch).toEqual(['bootstrap/shell.spec.ts'])
+    expect([shell.testMatch, site.testMatch].flat()).toEqual(all.testMatch)
+    expect(shell.webServer).toHaveLength(3)
+    expect(site.webServer).toMatchObject([{ url: 'http://127.0.0.1:4181' }])
+    for (const config of [all, shell, site]) expect(config.projects).toHaveLength(7)
+  } finally {
+    vi.unstubAllEnvs()
+    vi.resetModules()
+  }
 })
 
 test('P03-1− screenshot bounds, non-strings, and the simctl command are enforced', () => {
