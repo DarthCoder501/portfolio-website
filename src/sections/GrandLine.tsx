@@ -3,14 +3,7 @@ import { IslandArt } from '../art/IslandArt'
 import { PROJECT_ENTRIES } from '../content/projects'
 import type { RouteStop } from '../content/route'
 
-const powers: Record<string, string> = {
-  theonerec: 'Plain-English anime finder',
-  rotation: 'Personal fragrance picker',
-  johnnycheck: 'Class registration extension',
-}
-const labels = { armament: 'Armament · Infra', observation: 'Observation · Search', conqueror: 'Conqueror’s · AI' }
-
-function MiniLogPose({ angle = -38 }: { readonly angle?: number }) {
+function MiniLogPose({ angle }: { readonly angle: number }) {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
@@ -51,6 +44,12 @@ function MiniLogPose({ angle = -38 }: { readonly angle?: number }) {
 }
 
 export function GrandLine({ stop }: { readonly stop: RouteStop }) {
+  const powers: Record<string, string> = {
+    theonerec: 'Plain-English anime finder',
+    rotation: 'Personal fragrance picker',
+    johnnycheck: 'Class registration extension',
+  }
+  const labels = { armament: 'Armament · Infra', observation: 'Observation · Search', conqueror: 'Conqueror’s · AI' }
   return (
     <section
       id={stop.id}

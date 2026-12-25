@@ -14,8 +14,9 @@ export function getProjectFlip(list: Element) { return controllers.get(list) }
  */
 export function mount({ root, events }: EnhancementContext): EnhancementHandle | undefined {
   const list = root.querySelector<HTMLOListElement>('[data-project-list]')
-  const section = list?.closest('section')
-  if (!list || !section || controllers.has(list)) return
+  if (!list || controllers.has(list)) return
+  const section = list.closest('section')
+  if (!section) return
   const doc = list.ownerDocument
   const listeners = new AbortController()
   let state = selectFront(0)
@@ -25,25 +26,27 @@ export function mount({ root, events }: EnhancementContext): EnhancementHandle |
   const mapOpen = () => doc.documentElement.hasAttribute('data-map-open')
   const reducedMotion = () => getComputedStyle(list).getPropertyValue('--project-flip-reduced') === '1'
 
-  const observer = new MutationObserver(() => {
-    if (!controllers.has(list)) attach(list, section)
-  })
+  const observer = new MutationObserver(() => attach(list, section))
 
   function attach(list: HTMLOListElement, section: HTMLElement) {
-    const cylinder = getProjectCylinder(list)
+    const controller = getProjectCylinder(list)
     const stage = section.querySelector<HTMLElement>('[data-cylinder-stage]')
-    if (!cylinder || !stage || controllers.has(list)) return
+    if (!controller) return
+    if (!stage) return
+    const cylinder = controller
     observer.disconnect()
 
     const panels = Array.from(list.children) as HTMLElement[]
-    const triggers = panels.map(panel => panel.querySelector<HTMLButtonElement>('[data-fruit-trigger]'))
+    const triggers = panels.map(panel => panel.querySelector<HTMLButtonElement>('[data-fruit-trigger]')!)
     const articles = panels.map(panel => panel.querySelector<HTMLElement>(':scope > [data-project]')!)
     const homeParents = articles.map(article => article.parentElement!)
+    const moveTo = (article: HTMLElement, parent: HTMLElement) => {
+      if (article.parentElement !== parent) parent.append(article)
+    }
 
     // Hand-inked parchment showcase panel right below the 3D turntable
     const showcase = doc.createElement('div')
     showcase.className = 'fruit-project-showcase'
-    showcase.dataset.fruitShowcase = 'closed'
 
     const closeBtn = doc.createElement('button')
     closeBtn.type = 'button'
@@ -55,14 +58,14 @@ export function mount({ root, events }: EnhancementContext): EnhancementHandle |
     showcaseSlot.className = 'fruit-showcase-body'
     showcase.append(closeBtn, showcaseSlot)
     stage.after(showcase)
-    showcase.addEventListener('click', event => {
-      if (event.target instanceof Element && event.target.closest('[data-preview]')) {
-        showcase.querySelector('dialog')?.showModal()
-      }
-    }, listeners)
+    for (const article of articles) {
+      const preview = article.querySelector('[data-preview]')
+      const dialog = article.querySelector('dialog')
+      if (preview && dialog) preview.addEventListener('click', () => dialog.showModal(), listeners)
+    }
 
     function triggerFruitSpin(index: number) {
-      const orb = triggers[index]?.querySelector<HTMLElement>('.devil-fruit-3d')
+      const orb = triggers[index].querySelector<HTMLElement>('.devil-fruit-3d')
       if (!orb || reducedMotion()) return
       delete orb.dataset.fruitSpinning
       void orb.offsetWidth
@@ -73,25 +76,25 @@ export function mount({ root, events }: EnhancementContext): EnhancementHandle |
       const open = state.face === 'back'
       showcase.dataset.fruitShowcase = open ? 'open' : 'closed'
       showcase.hidden = !open
-      cylinder?.pauseAutoSpin(open)
+      cylinder.pauseAutoSpin(open)
 
       panels.forEach((panel, index) => {
         const active = index === state.activeIndex
         const expanded = active && open
         panel.dataset.fruitExpanded = expanded ? 'true' : 'false'
         const trigger = triggers[index]
-        if (trigger) trigger.setAttribute('aria-expanded', String(expanded))
+        trigger.setAttribute('aria-expanded', String(expanded))
 
         const article = articles[index]
         if (expanded) {
-          if (article.parentElement !== showcaseSlot) showcaseSlot.append(article)
+          moveTo(article, showcaseSlot)
           article.removeAttribute('inert')
           article.removeAttribute('aria-hidden')
           article.hidden = false
         } else {
-          if (article.parentElement !== homeParents[index]) homeParents[index].append(article)
+          moveTo(article, homeParents[index])
           article.hidden = true
-          article.inert = true
+          article.toggleAttribute('inert', true)
           article.setAttribute('aria-hidden', 'true')
         }
       })
@@ -102,17 +105,16 @@ export function mount({ root, events }: EnhancementContext): EnhancementHandle |
         state = toggleFace(state)
       } else {
         state = { activeIndex: index, face: 'back', pendingSideFlipToken: null }
-        cylinder?.rotateTo(index, { trigger: 'side', targetFace: 'back' })
+        cylinder.rotateTo(index, { trigger: 'side', targetFace: 'back' })
       }
       triggerFruitSpin(index)
       render()
     }
 
     function closeShowcase() {
-      if (state.face === 'front') return
       state = selectFront(state.activeIndex)
       render()
-      triggers[state.activeIndex]?.focus({ preventScroll: true })
+      triggers[state.activeIndex].focus({ preventScroll: true })
     }
 
     closeBtn.addEventListener('click', closeShowcase, listeners)
@@ -133,7 +135,6 @@ export function mount({ root, events }: EnhancementContext): EnhancementHandle |
 
     // Bind directly to each Devil Fruit trigger button so click/tap NEVER gets missed
     triggers.forEach((trigger, index) => {
-      if (!trigger) return
       trigger.addEventListener('click', event => {
         if (performance.now() < suppressedUntil) {
           suppressedUntil = 0
@@ -155,29 +156,29 @@ export function mount({ root, events }: EnhancementContext): EnhancementHandle |
     }, listeners)
 
     controllers.set(list, { suppressNextClick() { suppressedUntil = performance.now() + 90 } })
-    const activeIndex = Math.max(0, panels.findIndex(panel => panel.getAttribute('data-cylinder-role') === 'active'))
+    const activeIndex = cylinder.getSelectedIndex()
     state = { activeIndex, face: 'back', pendingSideFlipToken: null }
-    list.dataset.projectFlip = ''
+    list.toggleAttribute('data-project-flip', true)
     render()
 
     restore = () => {
       controllers.delete(list)
       delete list.dataset.projectFlip
-      cylinder?.pauseAutoSpin(false)
+      cylinder.pauseAutoSpin(false)
       panels.forEach((panel, index) => {
         delete panel.dataset.fruitExpanded
         const article = articles[index]
-        if (article.parentElement !== homeParents[index]) homeParents[index].append(article)
+        moveTo(article, homeParents[index])
         article.hidden = false
-        article.inert = false
+        article.removeAttribute('inert')
         article.removeAttribute('aria-hidden')
       })
       showcase.remove()
     }
   }
 
-  observer.observe(list, { attributes: true, attributeFilter: ['data-cylinder'] })
   attach(list, section)
+  if (!restore) observer.observe(list, { attributes: true, attributeFilter: ['data-cylinder'] })
   const off = [
     events.on('route:select', cancel),
     events.on('visibility:change', ({ hidden }) => { if (hidden) cancel() }),
@@ -186,7 +187,6 @@ export function mount({ root, events }: EnhancementContext): EnhancementHandle |
   return {
     cancel,
     dispose() {
-      cancel()
       listeners.abort()
       observer.disconnect()
       off.forEach(unsubscribe => unsubscribe())

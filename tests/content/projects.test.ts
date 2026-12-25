@@ -109,3 +109,18 @@ describe('C03-2− mutated project fixtures fail validation or structure', () =>
     expect(document.querySelectorAll('.project-front a, .project-back a').length).toBe(0)
   })
 })
+
+it('pairs every project with its own screenshot and directional compass icons', () => {
+  const articles = render()
+  const headings = ['Plain-English anime finder', 'Personal fragrance picker', 'Class registration extension']
+  articles.forEach((article, index) => {
+    const title = FIXTURE[index].title
+    expect(text(article.querySelector('h4'))).toBe(headings[index])
+    expect(article.querySelector('dialog')?.ariaLabel).toBe(title + ' preview')
+    const image = article.querySelector('dialog img')!
+    expect(image.getAttribute('src')).toBe('/art/projects/' + title.toLowerCase() + '.jpg')
+    expect(image.getAttribute('alt')).toBe(headings[index] + ' interface')
+    expect([...article.querySelectorAll('.btn-log-pose g')].map(g => g.getAttribute('transform')))
+      .toEqual(['rotate(-38 16 14.2)', 'rotate(-38 16 14.2)', 'rotate(0 16 14.2)'])
+  })
+})

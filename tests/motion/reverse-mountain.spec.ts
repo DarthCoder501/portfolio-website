@@ -127,15 +127,20 @@ test.describe('Reverse Mountain & Laboon Grand Line entrance', () => {
 
     await page.screenshot({ path: resolve(SHOT_DIR, '02-reverse-mountain-base.png') })
 
-    const ascentAxe = await new AxeBuilder({ page })
-      .include('[data-reverse-mountain="ascent"]')
-      .withRules(['color-contrast'])
-      .analyze()
+    // Observe the midpoint while axe runs. Both bounds must hold on the same frame.
+    const [ascentAxe, midpoint] = await Promise.all([
+      new AxeBuilder({ page })
+        .include('[data-reverse-mountain="ascent"]')
+        .withRules(['color-contrast'])
+        .analyze(),
+      page.waitForFunction(rise => {
+        const ship = document.querySelector('.voyage-sunny-sail')!
+        const offset = Number.parseFloat(getComputedStyle(ship).translate.split(' ')[1])
+        return offset < rise * 0.55 ? offset : false
+      }, ascentMotion.canalRise, { timeout: 6000 }),
+    ])
     expect(ascentAxe.violations).toEqual([])
-
-    await expect.poll(async () => (await readViewportMotion(page)).climbOffset, { timeout: 6000 })
-      .toBeLessThan(ascentMotion.canalRise * 0.55)
-    expect((await readViewportMotion(page)).climbOffset).toBeGreaterThan(ascentMotion.canalRise * 0.30)
+    expect(await midpoint.jsonValue()).toBeGreaterThan(ascentMotion.canalRise * 0.30)
     await expect(page.locator('[data-reverse-mountain="ascent"][data-stage-active]')).toHaveCount(1)
     expect(boxesOverlap(await requireBox(shipImg), await requireBox(ascentPlaque), 4)).toBe(false)
     await page.screenshot({ path: resolve(SHOT_DIR, '02-reverse-mountain-mid-climb.png') })
