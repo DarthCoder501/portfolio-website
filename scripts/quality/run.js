@@ -23,9 +23,10 @@ function finish(result, label) {
   return code
 }
 function gitPaths(base, cwd) {
+  const effectiveBase = /^0+$/.test(base) ? 'HEAD' : base
   const groups = []
   for (const args of [
-    ['diff', '--name-only', '--diff-filter=ACMR', `${base}...HEAD`],
+    ['diff', '--name-only', '--diff-filter=ACMR', `${effectiveBase}...HEAD`],
     ['diff', '--name-only', '--diff-filter=ACMR', 'HEAD'],
     ['ls-files', '--others', '--exclude-standard'],
   ]) {

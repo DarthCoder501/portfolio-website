@@ -5,7 +5,8 @@ import { expect, test } from '@playwright/test'
 
 const EXPECTED_SHA256 = '6e918338bbfa87e2affcaee8322e52eabeb4f89d13a4fef69282d5574bbd8fa8'
 
-test('opens résumé preview from Departure and Raftel with crisp preview, zoom/fit controls, symmetric margins, real PDF download, and zero axe violations', async ({ page }) => {
+test('opens résumé preview from Departure with crisp preview, zoom/fit controls, symmetric margins, real PDF download, and zero axe violations', async ({ page, browserName }) => {
+  test.slow(browserName === 'webkit', 'Linux WebKit axe + PDF download needs extra headroom on shared runners')
   await page.goto('/')
   const introLink = page.locator('#intro').getByRole('link', { name: 'Résumé (PDF)' })
   const dialog = page.getByRole('dialog', { name: 'Joshua Peguero · Résumé' })
@@ -90,7 +91,9 @@ test('opens résumé preview from Departure and Raftel with crisp preview, zoom/
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
   await expect(introLink).toBeFocused()
+})
 
+test('opens résumé preview from Raftel and closes via backdrop click restoring focus', async ({ page }) => {
   // Navigate to Raftel (#contact) and open from Raftel résumé link, then close via backdrop click
   await page.goto('/#contact')
   if (await page.evaluate(() => matchMedia('(max-width: 48rem)').matches)) {
@@ -98,6 +101,8 @@ test('opens résumé preview from Departure and Raftel with crisp preview, zoom/
   } else {
     await expect(page.locator('main')).toHaveAttribute('data-voyage-island', 'contact')
   }
+  const dialog = page.getByRole('dialog', { name: 'Joshua Peguero · Résumé' })
+  const previewImg = dialog.getByRole('img', { name: 'Preview of Joshua Peguero’s résumé' })
   const contactLink = page.locator('#contact').getByRole('link', { name: 'Résumé (PDF)' })
   await expect(contactLink).toHaveAttribute('aria-haspopup', 'dialog')
   await contactLink.click()
