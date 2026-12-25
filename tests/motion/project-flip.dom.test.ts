@@ -60,6 +60,7 @@ test('M07 Devil Fruit carousel opens the first project and supports toggling and
   expect(showcase.hidden).toBe(false)
   expect(showcase.querySelector('h3')?.textContent).toBe('TheOneRec')
   expect(trigger(0).getAttribute('aria-expanded')).toBe('true')
+  expect(showcase.querySelector('article')?.hasAttribute('inert')).toBe(false)
 
   // Clicking a side Devil Fruit rotates to it and reveals that project after settle
   click(trigger(1))
