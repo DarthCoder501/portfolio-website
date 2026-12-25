@@ -49,12 +49,17 @@ export function mount({ root, events }: EnhancementContext): EnhancementHandle |
     closeBtn.type = 'button'
     closeBtn.className = 'fruit-showcase-close'
     closeBtn.setAttribute('aria-label', 'Close project card')
-    closeBtn.textContent = 'Close'
+    closeBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5.5 6.2c4.2 3.8 8.6 8 13 12.1M18.4 5.8c-4.3 4.2-8.5 8.4-12.7 12.4" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>'
 
     const showcaseSlot = doc.createElement('div')
     showcaseSlot.className = 'fruit-showcase-body'
     showcase.append(closeBtn, showcaseSlot)
     stage.after(showcase)
+    showcase.addEventListener('click', event => {
+      if (event.target instanceof Element && event.target.closest('[data-preview]')) {
+        showcase.querySelector('dialog')?.showModal()
+      }
+    }, listeners)
 
     function triggerFruitSpin(index: number) {
       const orb = triggers[index]?.querySelector<HTMLElement>('.devil-fruit-3d')
@@ -141,6 +146,7 @@ export function mount({ root, events }: EnhancementContext): EnhancementHandle |
     })
 
     doc.addEventListener('keydown', event => {
+      if (showcase.querySelector('dialog[open]')) return
       if (event.key !== 'Escape' || event.defaultPrevented || mapOpen()) return
       if (state.face === 'back' && section.contains(event.target as Node)) {
         event.preventDefault()
@@ -150,7 +156,7 @@ export function mount({ root, events }: EnhancementContext): EnhancementHandle |
 
     controllers.set(list, { suppressNextClick() { suppressedUntil = performance.now() + 90 } })
     const activeIndex = Math.max(0, panels.findIndex(panel => panel.getAttribute('data-cylinder-role') === 'active'))
-    state = selectFront(activeIndex)
+    state = { activeIndex, face: 'back', pendingSideFlipToken: null }
     list.dataset.projectFlip = ''
     render()
 

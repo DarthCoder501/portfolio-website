@@ -25,7 +25,6 @@ export function getProjectCylinder(list: Element) { return controllers.get(list)
  * Infinite Pokémon-starter-style 3D Devil Fruit Turntable.
  * - Supports infinite left/right stepping (angle grows/shrinks continuously without jumping).
  * - Gentle ambient auto-orbit when idle (pauses on hover, drag, focus, or opened project).
- * - Zero toolbar buttons (no Previous / 1 of 3 / Flip / Next).
  */
 export function mount(ctx: EnhancementContext): EnhancementHandle | undefined {
   const list = ctx.root.querySelector<HTMLOListElement>('[data-project-list]')

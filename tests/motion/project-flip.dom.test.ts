@@ -14,7 +14,7 @@ afterEach(() => {
   document.documentElement.removeAttribute('data-map-open')
 })
 
-test('M07 Devil Fruit carousel opens project showcase on fruit click without toolbar controls', async () => {
+test('M07 Devil Fruit carousel opens the first project and supports toggling and rotating', async () => {
   vi.stubGlobal('CSS', { supports: (condition: string) => condition === 'rotate: calc(sin(0deg) * 1deg)' })
   vi.stubGlobal('matchMedia', () => ({ matches: false }))
   const events = createVoyageEvents()
@@ -36,9 +36,10 @@ test('M07 Devil Fruit carousel opens project showcase on fruit click without too
   const flip = mount(flipCtx)
   expect(getProjectFlip(list)).toBeDefined()
 
-  // No Flip to Devil Fruit / Show overview / Previous / Next toolbar
   expect(document.querySelector('[data-cylinder-controls]')).toBeNull()
   const showcase = document.querySelector<HTMLElement>('.fruit-project-showcase')!
+  expect(showcase.hidden).toBe(false)
+  click(showcase.querySelector('.fruit-showcase-close')!)
   expect(showcase.hidden).toBe(true)
 
   // Clicking the active Devil Fruit opens its project showcase

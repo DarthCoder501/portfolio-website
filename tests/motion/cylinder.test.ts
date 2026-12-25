@@ -52,15 +52,15 @@ test('M05-1− · empty, single-project and unsupported stages retain static con
   expect(mountFixture()).toBeUndefined()
 })
 
-test('M05-2+ / M05-2− · 3D Devil Fruit carousel omits toolbar buttons, rotates cleanly and disposes', async () => {
+test('M05-2+ / M05-2− · 3D Devil Fruit carousel provides directional controls, rotates cleanly and disposes', async () => {
   const { handle, list, settle } = fixture()
   const cylinder = getProjectCylinder(list)!
   const change = vi.fn()
   list.parentElement!.addEventListener('cylinder:selection-change', change)
 
-  // No Previous / 1 of 3 / Next toolbar buttons exist
+  // Zero toolbar or flanking arrow buttons — fruits rotate via clicks, swipe, and keyboard arrows.
   expect(document.querySelector('[data-cylinder-controls]')).toBeNull()
-  expect([...document.querySelectorAll('button')].every(btn => btn.hasAttribute('data-fruit-trigger'))).toBe(true)
+  expect(document.querySelectorAll('.tray-arrow').length).toBe(0)
   expect(Array.from(list.children, el => (el as HTMLElement).style.getPropertyValue('--panel-angle'))).toEqual(['0deg', '120deg', '240deg'])
 
   const roles = () => Array.from(list.children, el => [el.getAttribute('data-cylinder-role'), el.querySelector('[data-project]')?.hasAttribute('inert')])

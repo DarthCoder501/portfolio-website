@@ -37,6 +37,9 @@ export function mount({ root, events }: EnhancementContext): EnhancementHandle |
     let pointerId: number | null = null
     let startX = 0
     let startY = 0
+    let lastX = 0
+    let lastTime = 0
+    let velocity = 0
     let dragged = false
     let lockedVertical = false
 
@@ -65,9 +68,11 @@ export function mount({ root, events }: EnhancementContext): EnhancementHandle |
       if (doc.documentElement.hasAttribute('data-map-open')) return
       if (event.button > 0) return
       const target = event.target
-      if (!(target instanceof Element) || !isOverProjects(target) || target.closest('a, .fruit-showcase-close')) return
+      if (!(target instanceof Element) || !isOverProjects(target) || target.closest('a, button:not([data-fruit-trigger]), dialog')) return
       pointerId = event.pointerId
-      startX = event.clientX
+      startX = lastX = event.clientX
+      lastTime = event.timeStamp
+      velocity = 0
       startY = event.clientY
       dragged = false
       lockedVertical = false
@@ -87,7 +92,11 @@ export function mount({ root, events }: EnhancementContext): EnhancementHandle |
         }
       }
       if (dragged) {
-        cylinder.setPreviewAngle((-dx / 240) * 120)
+        velocity = (event.clientX - lastX) / Math.max(1, event.timeStamp - lastTime)
+        lastX = event.clientX
+        lastTime = event.timeStamp
+        const radius = Math.min(stage!.clientWidth * 0.4, 304)
+        cylinder.setPreviewAngle(-Math.atan2(dx, radius) * 180 / Math.PI)
       }
     }
 
@@ -98,8 +107,9 @@ export function mount({ root, events }: EnhancementContext): EnhancementHandle |
       resetDrag()
       if (!wasDragged) return
       getProjectFlip(list!)?.suppressNextClick()
-      if (Math.abs(dx) >= SWIPE_THRESHOLD_PX) {
-        cylinder.stepBy(dx < 0 ? 1 : -1, 'swipe')
+      const projected = dx + (event.timeStamp - lastTime < 70 ? velocity * 45 : 0)
+      if (Math.abs(projected) >= SWIPE_THRESHOLD_PX) {
+        cylinder.stepBy(projected < 0 ? 1 : -1, 'swipe')
       }
     }
 
