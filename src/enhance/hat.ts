@@ -5,7 +5,7 @@ import '../styles/hat.css'
 
 const HAT_SIZE = 48, MIN_INSET = 12, EXCLUSION_MARGIN = 4, SCROLL_SETTLE_PX = 40
 const OBSTACLE_SELECTOR = 'main h1, main h2, .wanted-sheet, .poster-dossier, [data-strip="recognition"], [data-project], [data-art-slot="voyage"], [data-art-slot="island"], #contact > div, #contact > ul, #about > p, #intro > p'
-const EXCLUSION_SELECTOR = 'a[href], button:not([data-hat-button]), [data-cylinder-stage], .wanted-sheet, .log-pose, #contact-address'
+const EXCLUSION_SELECTOR = 'a[href], button:not([data-hat-button]), #projects .island-stage-header, [data-cylinder-stage], .fruit-project-showcase, .wanted-sheet, .log-pose, #contact-address'
 const mounted = new WeakSet<Document>()
 export function overlapsHat(x: number, y: number, rects: readonly Rect[]): boolean { return rects.some(r => x < r.right && x + HAT_SIZE > r.left && y < r.bottom && y + HAT_SIZE > r.top) }
 export function coversSafeBounds(r: Rect, b: Rect): boolean { return r.left - HAT_SIZE <= b.left && r.right >= b.right && r.top - HAT_SIZE <= b.top && r.bottom >= b.bottom }

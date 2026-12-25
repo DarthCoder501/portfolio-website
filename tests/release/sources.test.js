@@ -37,13 +37,13 @@ test('L01-1+ ties the rendered contacts to the supplied Fall 2026 résumé', () 
 
 test('L01-1− rejects unsupported cost scope and stale KV placement in built copy', () => {
   const projects = document.querySelector('#projects')
-  const costClaims = projects.textContent.match(/zero server cost(?: for ranking)?/gi)
-  assert.deepEqual(costClaims, ['zero server cost for ranking', 'zero server cost for ranking'])
+  assert.doesNotMatch(projects.textContent, /zero server cost(?! for ranking)/i)
   assert.match(row(sources, 'Rotation')[0], /zero server cost for ranking/)
   const johnny = projects.querySelector('[data-project="johnnycheck"]')
   assert.equal(johnny.querySelector('h3').textContent, 'JohnnyCheck')
-  assert.match(johnny.querySelector('[data-haki="observation"]').textContent, /\bKV\b/)
-  assert.doesNotMatch(johnny.querySelector('[data-haki="armament"]').textContent, /\bKV\b/)
+  const tools = group => [...johnny.querySelectorAll(`[data-haki="${group}"] span`)].map(chip => chip.textContent).join(' ')
+  assert.match(tools('observation'), /\bKV\b/)
+  assert.doesNotMatch(tools('armament'), /\bKV\b/)
   assert.match(row(sources, 'JohnnyCheck')[0], /Observation[^.]*\bKV\b/)
   assert.deepEqual([...johnny.querySelectorAll('a')].map((link) => link.href), [
     'https://chromewebstore.google.com/detail/red-storm-professor-ratin/fbbjgkdaglibafmfdfghbahjgmgcjebc',

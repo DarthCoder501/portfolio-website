@@ -107,7 +107,8 @@ test('C04-1+ late desktop layout preserves keyboard focus on Copy email', async 
     await route.continue()
   })
   try {
-    await page.goto('/#contact')
+    // WebKit can delay load until the intercepted layout bundle is released.
+    await page.goto('/#contact', { waitUntil: 'domcontentloaded' })
     await requested
     await expect(page.locator('#contact-heading')).toBeFocused()
     const button = page.getByRole('button', { name: 'Copy email' })

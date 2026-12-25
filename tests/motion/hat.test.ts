@@ -265,3 +265,13 @@ test('launch measures obstacles added since mount', () => {
   button.click()
   expect(measure).toHaveBeenCalledOnce()
 })
+
+test('the floating hat avoids the project header, tray and open details', () => {
+  const { button } = windFixture(1000)
+  const section = document.body.appendChild(document.createElement('section'))
+  section.id = 'projects'
+  section.innerHTML = '<div class="island-stage-header"></div><div data-cylinder-stage></div><div class="fruit-project-showcase"></div>'
+  const measurements = [...section.children].map(element => vi.spyOn(element, 'getBoundingClientRect'))
+  button.click()
+  measurements.forEach(measure => expect(measure).toHaveBeenCalledOnce())
+})
